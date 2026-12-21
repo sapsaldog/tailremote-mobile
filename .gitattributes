@@ -1,0 +1,11 @@
+# Строки: в репозитории текст хранится в LF, при checkout на Windows
+# получает CRLF (см. core.autocrlf). Бинарные файлы не нормализуются.
+* text=auto
+
+*.apk binary
+*.jar binary
+*.keystore binary
+*.png binary
+*.ico binary
+*.woff binary
+*.woff2 binary

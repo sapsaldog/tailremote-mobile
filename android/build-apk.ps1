@@ -4,6 +4,18 @@
 #   - Android SDK: platforms\android-34 + build-tools\34.0.0
 # Native tools (aapt2/zipalign) fail on non-ASCII paths, so everything is staged
 # into an ASCII-only directory and built there.
+#
+# Версионирование: -Version <x.y> -VersionCode <n> — versionName/versionCode
+# зашиваются в манифест сборки, итоговый файл TailRemote-<Version>.apk.
+# Пример релиза 1.1:  .\build-apk.ps1 -Version 1.1 -VersionCode 2
+# Подпись: стабильный android/debug.keystore (в репозитории) — пересборки
+# подписываются тем же ключом, обновление 1.0 -> 1.1 ставится поверх без удаления.
+[CmdletBinding()]
+param(
+    [string]$Version = '1.0',
+    [int]$VersionCode = 1
+)
+
 $ErrorActionPreference = 'Stop'
 
 $proj   = $PSScriptRoot
@@ -28,6 +40,11 @@ Copy-Item "$proj\res" "$stage\res" -Recurse
 Copy-Item "$proj\assets" "$stage\assets" -Recurse
 Copy-Item "$proj\src" "$stage\src" -Recurse
 Copy-Item "$proj\AndroidManifest.xml" "$stage\AndroidManifest.xml"
+# версия в staged-манифесте (исходник остаётся 1.0; -Version/-VersionCode переопределяют)
+$manifest = [System.IO.File]::ReadAllText("$stage\AndroidManifest.xml")
+$manifest = $manifest -replace 'android:versionCode="\d+"', ('android:versionCode="' + $VersionCode + '"')
+$manifest = $manifest -replace 'android:versionName="[^"]*"', ('android:versionName="' + $Version + '"')
+[System.IO.File]::WriteAllText("$stage\AndroidManifest.xml", $manifest, (New-Object System.Text.UTF8Encoding($false)))
 if (Test-Path "$proj\tests") { Copy-Item "$proj\tests" "$stage\tests" -Recurse }
 if (Test-Path "$proj\libs") { Copy-Item "$proj\libs" "$stage\libs" -Recurse }
 $ks = "$stage\debug.keystore"
@@ -107,7 +124,7 @@ if (!(Test-Path $ks)) {
 }
 
 Write-Host '[9/9] apksigner...'
-$finalStage = "$build\TailRemote-1.0.apk"
+$finalStage = "$build\TailRemote-$Version.apk"
 if (Test-Path $finalStage) { Remove-Item $finalStage -Force }
 $ErrorActionPreference = 'Continue'
 $signOut = & $java -jar "$bt\lib\apksigner.jar" sign --ks $ks --ks-pass pass:android --ks-key-alias androiddebugkey --out $finalStage "$build\app-aligned.apk" 2>&1
@@ -118,12 +135,16 @@ if ($signCode -ne 0) { throw 'apksigner failed' }
 
 # persist keystore + APK back to project (PowerShell handles unicode paths fine)
 Copy-Item $ks "$proj\debug.keystore" -Force
-$final = Join-Path $proj 'TailRemote-1.0.apk'
+$final = Join-Path $proj "TailRemote-$Version.apk"
 if (Test-Path $final) { Remove-Item $final -Force }
 Copy-Item $finalStage $final -Force
 
-& $java -jar "$bt\lib\apksigner.jar" verify $final
-if ($LASTEXITCODE -ne 0) { throw 'signature verify failed' }
+$ErrorActionPreference = 'Continue'
+$verifyOut = & $java -jar "$bt\lib\apksigner.jar" verify --verbose --print-certs $final 2>&1
+$verifyCode = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+if ($verifyOut) { $verifyOut | ForEach-Object { "$_" } }
+if ($verifyCode -ne 0) { throw 'signature verify failed' }
 Write-Host ''
 Write-Host "OK: $final"
 Write-Host ("Size: {0:N1} MB" -f ((Get-Item $final).Length / 1MB))

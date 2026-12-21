@@ -306,7 +306,8 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
     registerCommonRoutes(server, false, state);
     server.Get("/api/peers", [&](const Req& r, Res& res){
         if (!state.local(r)) return replyError(res, "Local settings required", 403);
-        if (!test) updaterMgr.checkIfStale(resolvedLanguage(), skippedUpdateVersion());
+        // Кастомная сборка: фоновая проверка обновлений отключена — установка
+        // официального апдейта затрёт кастомные правки (см. pc/README.md).
         std::vector<TailnetPeer> peers;
         bool online = false;
         {std::lock_guard lock(mutex); online = !net.authority.empty(); peers = net.peers;}
@@ -508,7 +509,7 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
                 powerActive = hasSessions;
                 if (powerActive) {
                     transfer.syncSequence();
-                    if (!test) updaterMgr.checkIfStale(resolvedLanguage(), skippedUpdateVersion());
+                    // Кастомная сборка: фоновая проверка обновлений отключена (см. pc/README.md).
                 }
                 SetThreadExecutionState(powerActive
                     ? (ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED)
@@ -537,9 +538,8 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
                 rtc.ensureHevcSupported();
                 if (SUCCEEDED(hrCom)) CoUninitialize();
             }
-            if (!test && (ticks == 50 || ticks % 108000 == 0)) {
-                updaterMgr.checkAsync(resolvedLanguage(), skippedUpdateVersion());
-            }
+            // Кастомная сборка: периодическая фоновая проверка обновлений отключена —
+            // апдейтер предложил бы официальную сборку поверх кастомной (см. pc/README.md).
             if (hasSessions && ticks % 2 == 0) {
                 if (auto event = transfer.pollClipboard()) {
                     std::vector<std::shared_ptr<Session>> targets;
