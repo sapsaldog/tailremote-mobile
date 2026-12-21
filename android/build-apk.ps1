@@ -1,0 +1,112 @@
+﻿# Build TailRemote APK manually (no Gradle / Android Studio).
+# Requirements (already installed under %LOCALAPPDATA%\TailRemoteBuild):
+#   - JDK 17 (jdk-17.0.21.1+2)
+#   - Android SDK: platforms\android-34 + build-tools\34.0.0
+# Native tools (aapt2/zipalign) fail on non-ASCII paths, so everything is staged
+# into an ASCII-only directory and built there.
+$ErrorActionPreference = 'Stop'
+
+$proj   = $PSScriptRoot
+$tools  = "$env:LOCALAPPDATA\TailRemoteBuild"
+$jdk    = "$tools\jdk-17.0.21.1+2"
+$sdk    = "$tools\sdk"
+$bt     = "$sdk\build-tools\34.0.0"
+$aj     = "$sdk\platforms\android-34\android.jar"
+$java   = "$jdk\bin\java.exe"
+$env:JAVA_HOME = $jdk
+$env:Path = "$jdk\bin;$env:Path"
+
+foreach ($p in @($aj, "$bt\aapt2.exe", "$bt\zipalign.exe", "$bt\lib\d8.jar", "$bt\lib\apksigner.jar")) {
+    if (!(Test-Path $p)) { throw "Missing: $p" }
+}
+
+# ---- stage project into ASCII path ----
+$stage = "$tools\stage"
+if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+New-Item -ItemType Directory -Force -Path "$stage\build" | Out-Null
+Copy-Item "$proj\res" "$stage\res" -Recurse
+Copy-Item "$proj\assets" "$stage\assets" -Recurse
+Copy-Item "$proj\src" "$stage\src" -Recurse
+Copy-Item "$proj\AndroidManifest.xml" "$stage\AndroidManifest.xml"
+if (Test-Path "$proj\libs") { Copy-Item "$proj\libs" "$stage\libs" -Recurse }
+$ks = "$stage\debug.keystore"
+if (Test-Path "$proj\debug.keystore") { Copy-Item "$proj\debug.keystore" $ks }
+
+$build = "$stage\build"
+New-Item -ItemType Directory -Force -Path "$build\obj", "$build\classes", "$build\dex", "$build\gen" | Out-Null
+
+Write-Host '[1/8] aapt2 compile (resources)...'
+& "$bt\aapt2.exe" compile --dir "$stage\res" -o "$build\obj\res.zip"
+if ($LASTEXITCODE -ne 0) { throw 'aapt2 compile failed' }
+
+Write-Host '[2/8] aapt2 link (base APK + R.java)...'
+& "$bt\aapt2.exe" link -o "$build\app-linked.apk" -I $aj `
+    --manifest "$stage\AndroidManifest.xml" `
+    -A "$stage\assets" `
+    --java "$build\gen" `
+    "$build\obj\res.zip"
+if ($LASTEXITCODE -ne 0) { throw 'aapt2 link failed' }
+
+Write-Host '[3/8] javac...'
+$sources = @(Get-ChildItem -Recurse -Filter *.java -Path "$stage\src", "$build\gen" | ForEach-Object { $_.FullName })
+$cp = $aj
+if (Test-Path "$stage\libs\zxing-core.jar") { $cp = "$aj;$stage\libs\zxing-core.jar" }
+$ErrorActionPreference = 'Continue'
+$javacOut = & "$jdk\bin\javac.exe" -source 1.8 -target 1.8 -bootclasspath $aj -classpath $cp -encoding UTF-8 -d "$build\classes" $sources 2>&1
+$javacCode = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+if ($javacOut) { $javacOut | ForEach-Object { "$_" } }
+if ($javacCode -ne 0) { throw 'javac failed' }
+
+Write-Host '[4/8] d8 (dex)...'
+& "$jdk\bin\jar.exe" cf "$build\classes.zip" -C "$build\classes" .
+$ErrorActionPreference = 'Continue'
+$d8Inputs = @("$build\classes.zip")
+if (Test-Path "$stage\libs\zxing-core.jar") { $d8Inputs += "$stage\libs\zxing-core.jar" }
+$d8Out = & $java -cp "$bt\lib\d8.jar" com.android.tools.r8.D8 --release --min-api 26 --lib $aj --output "$build\dex" @d8Inputs 2>&1
+$d8Code = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+if ($d8Out) { $d8Out | ForEach-Object { "$_" } }
+if ($d8Code -ne 0) { throw 'd8 failed' }
+
+Write-Host '[5/8] embed classes.dex...'
+Copy-Item "$build\app-linked.apk" "$build\app-unsigned.apk" -Force
+& "$jdk\bin\jar.exe" uf "$build\app-unsigned.apk" -C "$build\dex" classes.dex
+if ($LASTEXITCODE -ne 0) { throw 'jar uf failed' }
+
+Write-Host '[6/8] zipalign...'
+& "$bt\zipalign.exe" -f 4 "$build\app-unsigned.apk" "$build\app-aligned.apk"
+if ($LASTEXITCODE -ne 0) { throw 'zipalign failed' }
+
+Write-Host '[7/8] signing key...'
+if (!(Test-Path $ks)) {
+    $ErrorActionPreference = 'Continue'
+    & "$jdk\bin\keytool.exe" -genkeypair -v -keystore $ks -alias androiddebugkey `
+        -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 `
+        -dname "CN=Android Debug,O=Android,C=US" 2>&1 | Out-Null
+    $ktCode = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    if ($ktCode -ne 0) { throw 'keytool failed' }
+}
+
+Write-Host '[8/8] apksigner...'
+$finalStage = "$build\TailRemote-1.0.apk"
+if (Test-Path $finalStage) { Remove-Item $finalStage -Force }
+$ErrorActionPreference = 'Continue'
+$signOut = & $java -jar "$bt\lib\apksigner.jar" sign --ks $ks --ks-pass pass:android --ks-key-alias androiddebugkey --out $finalStage "$build\app-aligned.apk" 2>&1
+$signCode = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+if ($signOut) { $signOut | ForEach-Object { "$_" } }
+if ($signCode -ne 0) { throw 'apksigner failed' }
+
+# persist keystore + APK back to project (PowerShell handles unicode paths fine)
+Copy-Item $ks "$proj\debug.keystore" -Force
+$final = Join-Path $proj 'TailRemote-1.0.apk'
+if (Test-Path $final) { Remove-Item $final -Force }
+Copy-Item $finalStage $final -Force
+
+& $java -jar "$bt\lib\apksigner.jar" verify $final
+if ($LASTEXITCODE -ne 0) { throw 'signature verify failed' }
+Write-Host ''
+Write-Host "OK: $final"
+Write-Host ("Size: {0:N1} MB" -f ((Get-Item $final).Length / 1MB))

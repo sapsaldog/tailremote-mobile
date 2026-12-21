@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TailRemote</string>
+    <string name="setup_hint">https://machine.ts.net:7443</string>
+    <string name="setup_connect">Подключиться</string>
+    <string name="setup_help">Tailscale: https://имя-машины.ts.net:7443\nЛокальная сеть: https://ip-адрес:7444\n\nЕсли хост требует токен, укажите его в адресе: https://host:7444/?token=ваш-токен\n\nАдрес можно изменить позже — кнопка настроек в углу экрана или сканер QR-кода рядом с полем ввода.</string>
+    <string name="home_recent">Последние подключения</string>
+    <string name="home_no_recents">Пока пусто. Подключитесь к серверу — здесь появятся до трёх последних.</string>
+    <string name="home_address">Сервер</string>
+    <string name="home_bad_url">Некорректный адрес. Проверьте формат ссылки.</string>
+    <string name="qr_desc">Сканировать QR-код</string>
+    <string name="scan_title">Наведите камеру на QR-код</string>
+    <string name="scan_focus_hint">Коснитесь изображения, чтобы навести фокус</string>
+    <string name="scan_torch">Вспышка</string>
+    <string name="scan_switch">Камера</string>
+    <string name="scan_cancel">Отмена</string>
+    <string name="scan_fail">Не удалось включить камеру. Проверьте разрешения.</string>
+</resources>
