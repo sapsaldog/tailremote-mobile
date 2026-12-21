@@ -18,7 +18,7 @@
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true"
         android:hardwareAccelerated="true"
-        android:allowBackup="true">
+        android:allowBackup="false">
 
         <!-- Главное меню: последние подключения + ввод адреса + QR-сканер -->
         <activity

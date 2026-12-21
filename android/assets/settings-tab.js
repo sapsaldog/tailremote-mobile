@@ -743,7 +743,7 @@
       call('setSetting', 'ignoreSslErrors', v ? '1' : '0');
     });
     secApp.appendChild(sslCfg.row);
-    secApp.appendChild(el('div', { class: 'trSub', text: 'Нужно для локальных адресов вида https://192.168.x.x:7444.' }));
+    secApp.appendChild(el('div', { class: 'trSub', text: 'При включении первое подключение к серверу с самоподписанным сертификатом спросит разрешение и запомнит его отпечаток. Если отпечаток потом изменится — соединение будет отклонено с кнопкой повторного доверия. Нужен для локальных адресов вида https://192.168.x.x:7444.' }));
     body.appendChild(secApp);
 
     // --- секция «Статус»

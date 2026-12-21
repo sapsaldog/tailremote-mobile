@@ -28,6 +28,7 @@ Copy-Item "$proj\res" "$stage\res" -Recurse
 Copy-Item "$proj\assets" "$stage\assets" -Recurse
 Copy-Item "$proj\src" "$stage\src" -Recurse
 Copy-Item "$proj\AndroidManifest.xml" "$stage\AndroidManifest.xml"
+if (Test-Path "$proj\tests") { Copy-Item "$proj\tests" "$stage\tests" -Recurse }
 if (Test-Path "$proj\libs") { Copy-Item "$proj\libs" "$stage\libs" -Recurse }
 $ks = "$stage\debug.keystore"
 if (Test-Path "$proj\debug.keystore") { Copy-Item "$proj\debug.keystore" $ks }
@@ -35,11 +36,11 @@ if (Test-Path "$proj\debug.keystore") { Copy-Item "$proj\debug.keystore" $ks }
 $build = "$stage\build"
 New-Item -ItemType Directory -Force -Path "$build\obj", "$build\classes", "$build\dex", "$build\gen" | Out-Null
 
-Write-Host '[1/8] aapt2 compile (resources)...'
+Write-Host '[1/9] aapt2 compile (resources)...'
 & "$bt\aapt2.exe" compile --dir "$stage\res" -o "$build\obj\res.zip"
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 compile failed' }
 
-Write-Host '[2/8] aapt2 link (base APK + R.java)...'
+Write-Host '[2/9] aapt2 link (base APK + R.java)...'
 & "$bt\aapt2.exe" link -o "$build\app-linked.apk" -I $aj `
     --manifest "$stage\AndroidManifest.xml" `
     -A "$stage\assets" `
@@ -47,7 +48,7 @@ Write-Host '[2/8] aapt2 link (base APK + R.java)...'
     "$build\obj\res.zip"
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 link failed' }
 
-Write-Host '[3/8] javac...'
+Write-Host '[3/9] javac...'
 $sources = @(Get-ChildItem -Recurse -Filter *.java -Path "$stage\src", "$build\gen" | ForEach-Object { $_.FullName })
 $cp = $aj
 if (Test-Path "$stage\libs\zxing-core.jar") { $cp = "$aj;$stage\libs\zxing-core.jar" }
@@ -58,7 +59,23 @@ $ErrorActionPreference = 'Stop'
 if ($javacOut) { $javacOut | ForEach-Object { "$_" } }
 if ($javacCode -ne 0) { throw 'javac failed' }
 
-Write-Host '[4/8] d8 (dex)...'
+Write-Host '[4/9] UrlNormalizeTest...'
+New-Item -ItemType Directory -Force -Path "$build\test-classes" | Out-Null
+$ErrorActionPreference = 'Continue'
+$tcOut = & "$jdk\bin\javac.exe" -encoding UTF-8 -cp "$build\classes;$aj" -d "$build\test-classes" "$stage\tests\UrlNormalizeTest.java" "$stage\tests\android\net\Uri.java" 2>&1
+$tcCode = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+if ($tcOut) { $tcOut | ForEach-Object { "$_" } }
+if ($tcCode -ne 0) { throw 'test compile failed' }
+# test-classes идёт первым — android.net.Uri берётся из JVM-шима, а не из android.jar
+$ErrorActionPreference = 'Continue'
+$testOut = & $java -cp "$build\test-classes;$build\classes;$aj" com.tailremote.app.UrlNormalizeTest 2>&1
+$testCode = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+if ($testOut) { $testOut | ForEach-Object { "$_" } }
+if ($testCode -ne 0) { throw 'UrlNormalizeTest failed' }
+
+Write-Host '[5/9] d8 (dex)...'
 & "$jdk\bin\jar.exe" cf "$build\classes.zip" -C "$build\classes" .
 $ErrorActionPreference = 'Continue'
 $d8Inputs = @("$build\classes.zip")
@@ -69,16 +86,16 @@ $ErrorActionPreference = 'Stop'
 if ($d8Out) { $d8Out | ForEach-Object { "$_" } }
 if ($d8Code -ne 0) { throw 'd8 failed' }
 
-Write-Host '[5/8] embed classes.dex...'
+Write-Host '[6/9] embed classes.dex...'
 Copy-Item "$build\app-linked.apk" "$build\app-unsigned.apk" -Force
 & "$jdk\bin\jar.exe" uf "$build\app-unsigned.apk" -C "$build\dex" classes.dex
 if ($LASTEXITCODE -ne 0) { throw 'jar uf failed' }
 
-Write-Host '[6/8] zipalign...'
+Write-Host '[7/9] zipalign...'
 & "$bt\zipalign.exe" -f 4 "$build\app-unsigned.apk" "$build\app-aligned.apk"
 if ($LASTEXITCODE -ne 0) { throw 'zipalign failed' }
 
-Write-Host '[7/8] signing key...'
+Write-Host '[8/9] signing key...'
 if (!(Test-Path $ks)) {
     $ErrorActionPreference = 'Continue'
     & "$jdk\bin\keytool.exe" -genkeypair -v -keystore $ks -alias androiddebugkey `
@@ -89,7 +106,7 @@ if (!(Test-Path $ks)) {
     if ($ktCode -ne 0) { throw 'keytool failed' }
 }
 
-Write-Host '[8/8] apksigner...'
+Write-Host '[9/9] apksigner...'
 $finalStage = "$build\TailRemote-1.0.apk"
 if (Test-Path $finalStage) { Remove-Item $finalStage -Force }
 $ErrorActionPreference = 'Continue'

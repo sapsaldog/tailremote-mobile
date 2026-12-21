@@ -6,7 +6,9 @@ import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -44,6 +46,8 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.URLEncoder;
+import java.security.MessageDigest;
+import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -60,12 +64,14 @@ public class MainActivity extends Activity {
     static final String KEY_KEEP_SCREEN_ON = "keepScreenOn";
     static final String KEY_IGNORE_SSL = "ignoreSslErrors";
     static final String KEY_BUTTON_POS = "buttonPos";
+    static final String KEY_PIN_PREFIX = "pin://";
     public static final String EXTRA_SERVER = "server";
 
     private static final int REQ_FILE = 102;
     private static final int REQ_SCAN = 103;
 
     private WebView webView;
+    private FrameLayout rootLayout;
     private View failBar;
     private TextView failText;
     private SharedPreferences prefs;
@@ -75,6 +81,12 @@ public class MainActivity extends Activity {
     private boolean injectedForCurrentLoad;
     private String lastError = "";
     private ValueCallback<Uri[]> filePathCallback;
+    // origin главной страницы (scheme://host:port) и флаг плашки — читаются и из потоков JS-моста
+    private volatile String currentOrigin;
+    private volatile boolean failBarVisible;
+    private Button trustBtn;
+    private String pendingTrustOrigin;
+    private String pendingTrustFingerprint;
 
     // ---------------------------------------------------------------- lifecycle
 
@@ -95,9 +107,9 @@ public class MainActivity extends Activity {
         setDefaults();
 
         // корневой layout: WebView + верхняя плашка ошибки
-        FrameLayout root = new FrameLayout(this);
-        webView = new WebView(this);
-        root.addView(webView, new FrameLayout.LayoutParams(
+        rootLayout = new FrameLayout(this);
+        webView = createWebView();
+        rootLayout.addView(webView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         failBar = new LinearLayout(this);
@@ -123,12 +135,33 @@ public class MainActivity extends Activity {
         failBtns.setOrientation(LinearLayout.HORIZONTAL);
         failBtns.setGravity(android.view.Gravity.END);
 
+        // «Доверить сертификат» — видна только при смене отпечатка (TOFU)
+        trustBtn = new Button(this);
+        trustBtn.setText("Доверить сертификат");
+        trustBtn.setTextSize(12);
+        trustBtn.setAllCaps(false);
+        trustBtn.setVisibility(View.GONE);
+        trustBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                String origin = pendingTrustOrigin;
+                String fp = pendingTrustFingerprint;
+                pendingTrustOrigin = null;
+                pendingTrustFingerprint = null;
+                if (origin != null && fp != null) {
+                    prefs.edit().putString(KEY_PIN_PREFIX + origin, fp).apply();
+                }
+                hideFail();
+                reloadCurrent();
+            }
+        });
+        failBtns.addView(trustBtn);
+
         Button retryBtn = new Button(this);
         retryBtn.setText("Повторить");
         retryBtn.setTextSize(12);
         retryBtn.setAllCaps(false);
         retryBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { failBar.setVisibility(View.GONE); reloadCurrent(); }
+            @Override public void onClick(View v) { hideFail(); reloadCurrent(); }
         });
         failBtns.addView(retryBtn);
 
@@ -153,39 +186,9 @@ public class MainActivity extends Activity {
         });
         failBtns.addView(failBtn);
         ((LinearLayout) failBar).addView(failBtns);
-        root.addView(failBar);
+        rootLayout.addView(failBar);
 
-        setContentView(root);
-
-        // конфигурация WebView
-        WebSettings s = webView.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setMediaPlaybackRequiresUserGesture(false);
-        s.setSupportZoom(false);
-        s.setBuiltInZoomControls(false);
-        s.setDisplayZoomControls(false);
-        s.setLoadWithOverviewMode(false);
-        s.setUseWideViewPort(false);
-        s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-        s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        webView.setBackgroundColor(0xFF09090B);
-        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        // удалённая отладка WebView (chrome://inspect) и cookies для авторизации по токену
-        WebView.setWebContentsDebuggingEnabled(true);
-        CookieManager cookieManager = CookieManager.getInstance();
-        cookieManager.setAcceptCookie(true);
-        cookieManager.setAcceptThirdPartyCookies(webView, true);
-        webView.setDownloadListener(new DownloadListener() {
-            @Override public void onDownloadStart(String url, String userAgent,
-                    String contentDisposition, String mimeType, long contentLength) {
-                handleDownload(url, contentDisposition, mimeType);
-            }
-        });
-
-        webView.addJavascriptInterface(new WebAppBridge(this), "Android");
-        webView.setWebViewClient(new ViewerClient());
-        webView.setWebChromeClient(new ViewerChromeClient());
+        setContentView(rootLayout);
 
         settingsJs = loadAsset("settings-tab.js");
         gameJs = loadAsset("game-mode.js");
@@ -206,6 +209,42 @@ public class MainActivity extends Activity {
                 webView.loadUrl(server);
             }
         }
+    }
+
+    /** Создаёт WebView со всей конфигурацией (используется и при восстановлении после падения renderer). */
+    private WebView createWebView() {
+        WebView wv = new WebView(this);
+        WebSettings s = wv.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+        s.setLoadWithOverviewMode(false);
+        s.setUseWideViewPort(false);
+        // http-под ресурсами на https-странице не загружаем (сам вход по http:// — на выбор пользователя)
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        wv.setBackgroundColor(0xFF09090B);
+        wv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        // cookies для авторизации по токену
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true);
+        // удалённая отладка WebView (chrome://inspect) — только в отладочных сборках
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            WebView.setWebContentsDebuggingEnabled(true);
+        }
+        wv.setDownloadListener(new DownloadListener() {
+            @Override public void onDownloadStart(String url, String userAgent,
+                    String contentDisposition, String mimeType, long contentLength) {
+                handleDownload(url, userAgent, contentDisposition, mimeType);
+            }
+        });
+        wv.addJavascriptInterface(new WebAppBridge(this), "Android");
+        wv.setWebViewClient(new ViewerClient());
+        wv.setWebChromeClient(new ViewerChromeClient());
+        return wv;
     }
 
     @Override
@@ -255,8 +294,8 @@ public class MainActivity extends Activity {
             overlayOpen = false;
             return;
         }
-        if (failBar.getVisibility() == View.VISIBLE) {
-            failBar.setVisibility(View.GONE);
+        if (failBarVisible) {
+            hideFail();
         }
         super.onBackPressed();
     }
@@ -317,7 +356,7 @@ public class MainActivity extends Activity {
             JSONObject o = new JSONObject();
             o.put("server", getServer());
             o.put("lastError", lastError == null ? "" : lastError);
-            o.put("failBarVisible", failBar != null && failBar.getVisibility() == View.VISIBLE);
+            o.put("failBarVisible", failBarVisible);
             return o.toString();
         } catch (Exception e) {
             return "{}";
@@ -336,7 +375,7 @@ public class MainActivity extends Activity {
 
     void onInjected() {
         injectedForCurrentLoad = true;
-        failBar.setVisibility(View.GONE);
+        hideFail();
     }
 
     void setSetting(String key, String value) {
@@ -373,7 +412,7 @@ public class MainActivity extends Activity {
         prefs.edit().putString(KEY_SERVER, url).apply();
         remember(this, url);
         injectedForCurrentLoad = false;
-        failBar.setVisibility(View.GONE);
+        hideFail();
         webView.loadUrl(url);
     }
 
@@ -430,11 +469,26 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Удаляет все пробельные символы (включая табы и переводы строк) — для нормализации введённого адреса. */
+    static String stripWhitespace(String s) {
+        if (s == null) return null;
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (!Character.isWhitespace(c)) sb.append(c);
+        }
+        return sb.toString();
+    }
+
     static String normalizeUrl(String raw) {
         if (raw == null) return null;
-        String u = raw.trim().replaceAll("\\s+", "");
-        if (u.isEmpty()) return null;
-        if (!u.startsWith("http://") && !u.startsWith("https://")) u = "https://" + u;
+        String u = stripWhitespace(raw);
+        if (u == null || u.isEmpty()) return null;
+        if (!u.startsWith("http://") && !u.startsWith("https://")) {
+            // явная чужая схема (ftp:// и т.п.) — не наш адрес
+            if (u.indexOf("://") > 0) return null;
+            u = "https://" + u;
+        }
         // завершающий слэш не срезаем: путь может быть значимым
         try {
             Uri parsed = Uri.parse(u);
@@ -487,11 +541,16 @@ public class MainActivity extends Activity {
     }
 
     private void applyKeepScreenOn() {
-        if (getKeepScreenOn()) {
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        } else {
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        }
+        // вызывается и из потока JS-моста — обновляем окно только в UI-потоке
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (getKeepScreenOn()) {
+                    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                } else {
+                    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                }
+            }
+        });
     }
 
     private void applyImmersive() {
@@ -535,7 +594,7 @@ public class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- загрузки и файлы
 
-    private void handleDownload(String url, String contentDisposition, String mimeType) {
+    private void handleDownload(String url, String userAgent, String contentDisposition, String mimeType) {
         try {
             String fileName = URLUtil.guessFileName(url, contentDisposition, mimeType);
             DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
@@ -543,6 +602,13 @@ public class MainActivity extends Activity {
             r.setMimeType(mimeType);
             r.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
             r.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+            // сессия и агент браузера — чтобы сервер узнал загрузку из того же сеанса
+            try {
+                String cookie = CookieManager.getInstance().getCookie(url);
+                if (!TextUtils.isEmpty(cookie)) r.addRequestHeader("Cookie", cookie);
+            } catch (Exception ignored) {
+            }
+            if (!TextUtils.isEmpty(userAgent)) r.addRequestHeader("User-Agent", userAgent);
             DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
             if (dm != null) {
                 dm.enqueue(r);
@@ -566,9 +632,50 @@ public class MainActivity extends Activity {
                     || (u.getPort() == -1 && (s.getPort() == 80 || s.getPort() == 443)));
     }
 
+    /** Нормализует URL в origin: scheme://host:port (порты по умолчанию 80/443 подставляются). */
+    static String originOf(String url) {
+        if (url == null) return null;
+        try {
+            Uri u = Uri.parse(url);
+            String scheme = u.getScheme();
+            String host = u.getHost();
+            if (scheme == null || host == null) return null;
+            int port = u.getPort();
+            if (port == -1) port = "https".equals(scheme) ? 443 : 80;
+            return (scheme.toLowerCase() + "://" + host.toLowerCase() + ":" + port);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Origin совпадает с origin текущего сервера (с учётом портов по умолчанию)? */
+    boolean originTrusted(String origin) {
+        String server = getServer();
+        if (TextUtils.isEmpty(server) || origin == null) return false;
+        String srv = originOf(server);
+        return srv != null && srv.equals(originOf(origin));
+    }
+
+    /** Текущая главная страница — доверенный origin сервера? (для JS-моста) */
+    boolean isTrustedOrigin() {
+        return originTrusted(currentOrigin);
+    }
+
     // ---------------------------------------------------------------- WebViewClient
 
     private class ViewerClient extends WebViewClient {
+
+        @Override
+        public void onPageStarted(WebView view, String url, Bitmap favicon) {
+            super.onPageStarted(view, url, favicon);
+            currentOrigin = originOf(url);
+        }
+
+        @Override
+        public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+            super.doUpdateVisitedHistory(view, url, isReload);
+            currentOrigin = originOf(url);
+        }
 
         @Override
         public void onPageFinished(WebView view, String url) {
@@ -586,9 +693,12 @@ public class MainActivity extends Activity {
             Uri u = request.getUrl();
             String scheme = u.getScheme();
             if (scheme == null) return false;
-            // http/https всегда грузим в WebView (в т.ч. редиректы сервера);
-            // наружу отдаём только нестандартные схемы (tel:, mailto: и т.п.)
+            // same-origin http/https грузим в WebView; остальное (чужие схемы и чужие origin) — в браузер
             if (!"http".equals(scheme) && !"https".equals(scheme)) {
+                openExternal(u.toString());
+                return true;
+            }
+            if (!isSameOrigin(u)) {
                 openExternal(u.toString());
                 return true;
             }
@@ -596,13 +706,54 @@ public class MainActivity extends Activity {
         }
 
         @Override
-        public void onReceivedSslError(WebView view, SslErrorHandler handler, android.net.http.SslError error) {
-            if (getIgnoreSslErrors()) {
-                handler.proceed();
-            } else {
+        public void onReceivedSslError(WebView view, final SslErrorHandler handler,
+                final android.net.http.SslError error) {
+            // тумблер «Доверять самоподписанным» открывает доступ к TOFU-потоку;
+            // выключен — любое ошибочное подтверждение сертификата отклоняется
+            if (!getIgnoreSslErrors()) {
                 handler.cancel();
                 lastError = "SSL: " + error.getUrl() + " — " + error.getPrimaryError();
-                showFail("Ошибка сертификата. Разрешите принятие самоподписанных сертификатов в настройках или измените сервер.");
+                showFail("Сертификат сервера не доверен. Включите принятие самоподписанных сертификатов в настройках или измените сервер.");
+                return;
+            }
+            java.security.cert.X509Certificate cert = null;
+            try {
+                if (error.getCertificate() != null) cert = error.getCertificate().getX509Certificate();
+            } catch (Exception ignored) {
+            }
+            if (cert == null) {
+                handler.cancel();
+                lastError = "SSL: сертификат не извлечён — " + error.getUrl();
+                showFail("Не удалось извлечь сертификат сервера. Соединение отклонено.");
+                return;
+            }
+            final String fp;
+            try {
+                fp = fingerprint(cert);
+            } catch (Exception e) {
+                handler.cancel();
+                lastError = "SSL: ошибка вычисления отпечатка — " + error.getUrl();
+                showFail("Не удалось вычислить отпечаток сертификата. Соединение отклонено.");
+                return;
+            }
+            final String origin = originOf(error.getUrl());
+            final String host = hostOf(error.getUrl());
+            String saved = origin == null ? null : prefs.getString(KEY_PIN_PREFIX + origin, null);
+            if (saved == null) {
+                // первое подключение с этим сертификатом — спрашиваем разрешение
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { askTrust(handler, host, fp, origin); }
+                });
+            } else if (saved.equals(fp)) {
+                handler.proceed();
+            } else {
+                // отпечаток сменился — блокируем и предлагаем явное повторное доверие
+                handler.cancel();
+                lastError = "SSL: отпечаток сертификата изменился — " + error.getUrl();
+                pendingTrustOrigin = origin;
+                pendingTrustFingerprint = fp;
+                showFail("Сертификат сервера изменился (" + host + "). Соединение отклонено. "
+                        + "Если замена намеренна — нажмите «Доверить сертификат».", true);
             }
         }
 
@@ -630,14 +781,96 @@ public class MainActivity extends Activity {
         @Override
         public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
             lastError = "renderer gone (crash=" + detail.didCrash() + ")";
-            showFail("Сбой отображения страницы. Нажмите «Повторить», чтобы перезагрузить просмотрщик.");
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    // отменяем висющий выбор файла, чтобы веб-страница не ждала вечно
+                    if (filePathCallback != null) {
+                        try { filePathCallback.onReceiveValue(null); } catch (Exception ignored) { }
+                        filePathCallback = null;
+                    }
+                    FrameLayout parent = (FrameLayout) view.getParent();
+                    if (parent != null) parent.removeView(view);
+                    view.destroy();
+                    webView = createWebView();
+                    rootLayout.addView(webView, 0, new FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                    overlayOpen = false;
+                    injectedForCurrentLoad = false;
+                    reloadCurrent();
+                }
+            });
             return true;
         }
     }
 
     void showFail(String msg) {
+        showFail(msg, false);
+    }
+
+    void showFail(String msg, boolean withTrustButton) {
         failText.setText(msg);
+        trustBtn.setVisibility(withTrustButton ? View.VISIBLE : View.GONE);
+        failBarVisible = true;
         failBar.setVisibility(View.VISIBLE);
+    }
+
+    private void hideFail() {
+        failBarVisible = false;
+        if (trustBtn != null) trustBtn.setVisibility(View.GONE);
+        if (failBar != null) failBar.setVisibility(View.GONE);
+    }
+
+    /** Отпечаток сертификата: SHA-256 от getEncoded(), по байтам через двоеточие. */
+    static String fingerprint(java.security.cert.X509Certificate cert) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        byte[] digest = md.digest(cert.getEncoded());
+        StringBuilder sb = new StringBuilder(digest.length * 3);
+        for (byte b : digest) {
+            if (sb.length() > 0) sb.append(':');
+            sb.append(String.format("%02X", b));
+        }
+        return sb.toString();
+    }
+
+    static String hostOf(String url) {
+        try {
+            Uri u = Uri.parse(url);
+            String host = u.getHost();
+            return host != null ? host : url;
+        } catch (Exception e) {
+            return url;
+        }
+    }
+
+    /** Диалог первого доверия: хост + отпечаток, «Доверять» / «Отмена». */
+    private void askTrust(final SslErrorHandler handler, String host, final String fp, final String origin) {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Недоверенный сертификат")
+                .setMessage("Сервер: " + host + "\n\nОтпечаток SHA-256:\n" + fp
+                        + "\n\nДоверять этому сертификату? Подтверждайте, только если сервер — ваш.")
+                .setPositiveButton("Доверять", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        if (origin != null && fp != null) {
+                            prefs.edit().putString(KEY_PIN_PREFIX + origin, fp).apply();
+                        }
+                        handler.proceed();
+                    }
+                })
+                .setNegativeButton("Отмена", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        handler.cancel();
+                        lastError = "SSL: пользователь отклонил сертификат — " + host;
+                        showFail("Соединение отклонено. Сертификат сервера не сохранён.");
+                    }
+                })
+                .setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
+                    @Override public void onCancel(android.content.DialogInterface d) {
+                        handler.cancel();
+                        lastError = "SSL: диалог доверия закрыт — " + host;
+                        showFail("Соединение отклонено. Сертификат сервера не сохранён.");
+                    }
+                })
+                .show();
     }
 
     // ---------------------------------------------------------------- WebChromeClient
@@ -654,7 +887,14 @@ public class MainActivity extends Activity {
         public void onPermissionRequest(final PermissionRequest request) {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
-                    request.grant(request.getResources());
+                    // камера/микрофон — только со своего origin сервера
+                    String origin = null;
+                    try {
+                        if (request.getOrigin() != null) origin = request.getOrigin().toString();
+                    } catch (Exception ignored) {
+                    }
+                    if (originTrusted(origin)) request.grant(request.getResources());
+                    else request.deny();
                 }
             });
         }
