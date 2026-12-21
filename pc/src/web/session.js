@@ -249,6 +249,7 @@ export function initSession({
     retire(current);
     current = null;
     resetRemoteCursor();
+    remoteCursorVisible = true;
     video.srcObject = null;
     $('sound').disabled = true;
   };
@@ -290,6 +291,9 @@ export function initSession({
     current = null;
     lastRtcStats = null;
     resetRemoteCursor();
+    // новое подключение — видимость курсора неизвестна, считаем видимой
+    // (хост пришлёт актуальное состояние при открытии data channel)
+    remoteCursorVisible = true;
     if (!hadPicture) video.srcObject = null;
     $('sound').disabled = true;
     const host = getHost();

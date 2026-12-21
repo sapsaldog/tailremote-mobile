@@ -150,6 +150,12 @@ void Session::onDataChannelOpenCb(void* ud, const char* label) {
     auto* self = static_cast<Session*>(ud);
     if (label && std::strcmp(label, "mouse") == 0) return;
     self->dcOpen_.store(true, std::memory_order_release);
+    // сразу сообщаем просмотрщику последнюю известную видимость курсора
+    if (self->cursorVisibleKnown_.load(std::memory_order_acquire)) {
+        const bool vis = self->cursorVisible_.load(std::memory_order_acquire);
+        self->sendMessage(vis ? R"({"type":"cursor-visible","visible":true})"
+                              : R"({"type":"cursor-visible","visible":false})");
+    }
 }
 
 void Session::onDataChannelMessageCb(void* ud, const uint8_t* data, size_t len) {
@@ -232,6 +238,8 @@ void Session::startVideoLocked(VideoCodec codec, H264Profile h264Profile, Captur
             sendMessage(std::string(R"({"type":"cursor-shape","cursor":")") + shape + R"("})");
         },
         [this](bool visible) {
+            cursorVisible_.store(visible, std::memory_order_release);
+            cursorVisibleKnown_.store(true, std::memory_order_release);
             sendMessage(visible ? R"({"type":"cursor-visible","visible":true})"
                                 : R"({"type":"cursor-visible","visible":false})");
         },

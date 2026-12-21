@@ -523,8 +523,10 @@
     if (!p) return;
     try {
       if (p.type === 'mouse') {
-        if (down && typeof input.mouseButtonDown === 'function') input.mouseButtonDown(p.button);
-        else if (!down && typeof input.mouseButtonUp === 'function') input.mouseButtonUp(p.button);
+        // курсор скрыт (в игре) — жмём кнопку без движения курсора (бит noMove)
+        var noMove = !cursorVisible();
+        if (down && typeof input.mouseButtonDown === 'function') input.mouseButtonDown(p.button, noMove);
+        else if (!down && typeof input.mouseButtonUp === 'function') input.mouseButtonUp(p.button, noMove);
       } else if (down) {
         if (typeof input.keyDown === 'function') input.keyDown(p.code);
         else if (typeof input.keyTap === 'function') input.keyTap(p.code);

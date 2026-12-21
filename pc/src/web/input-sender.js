@@ -182,9 +182,10 @@ export function inputSender(channel, mouseChannel) {
   function sendButton(event) {
     const ux = toU16(event.x);
     const uy = toU16(event.y);
-    const mods = (event.modifiers || 0) & 0xff;
+    const mods = (event.modifiers || 0) & 0x7f;
+    // бит 0x80 в mods — noMove: хост нажмёт кнопку, не двигая курсор
     buttonView.setUint8(0, event.action === 'down' ? BIN_MOUSE_DOWN : BIN_MOUSE_UP);
-    buttonView.setUint8(1, mods);
+    buttonView.setUint8(1, event.noMove ? mods | 0x80 : mods);
     buttonView.setUint8(2, (event.button || 0) & 0xff);
     buttonView.setUint16(3, ux, true);
     buttonView.setUint16(5, uy, true);

@@ -41,6 +41,8 @@ private:
     InputSink sink_ = nullptr;
     void* sinkCtx_ = nullptr;
     std::mutex mutex_;
+    // сериализация фактического SendInput (см. sendInputs); захват после mutex_
+    std::mutex sendMutex_;
     uint64_t keys_[4]{};
     uint8_t buttons_ = 0;
     uint32_t lastPointerSeq_ = 0;
@@ -53,6 +55,7 @@ private:
     double magnifyAccum_ = 0.0;
     uint32_t touchFrameId_ = 1;
     bool touchActive_[10]{};
+    bool touchInjected_ = false;
     // Сглаживание относительных движений (обзор камеры): отдельный мьютекс,
     // накопитель дельт и рабочий поток (не зависит от mutex_, чтобы не блокировать ввод).
     std::mutex relMutex_;

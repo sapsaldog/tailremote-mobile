@@ -99,6 +99,9 @@ private:
     std::atomic_bool connected_{false};
     std::atomic_bool closed_{false};
     std::atomic_bool dcOpen_{false};
+    // Последняя известная видимость курсора (для отправки при открытии data channel)
+    std::atomic_bool cursorVisible_{true};
+    std::atomic_bool cursorVisibleKnown_{false};
     std::atomic<uint64_t> connectedAtMs_{0};
     std::atomic<uint64_t> lastKeyframeReqMs_{0};
     std::atomic<uint64_t> lastSasReqMs_{0};

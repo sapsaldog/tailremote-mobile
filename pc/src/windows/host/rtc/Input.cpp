@@ -147,6 +147,9 @@ LONG relSmoothStep(double& pend) {
 }
 }
 void Input::sendInputs(UINT count, INPUT* events) {
+    // Сериализация SendInput между потоками (receive*/release и relWorker).
+    // Порядок захвата: mutex_ -> sendMutex_; relMutex_ отпускается до send.
+    std::lock_guard sendLock(sendMutex_);
     if (sink_) {
         sink_(sinkCtx_, count, events);
         return;
@@ -254,7 +257,12 @@ void Input::handleTouch(uint8_t action, uint16_t xRaw, uint16_t yRaw, uint8_t id
     if (action > 2) return;
     if (action == 0 && touchActive_[slot]) return;             // duplicate down
     if (action == 2 && !touchActive_[slot]) return;            // up without down
-    if (!InitializeTouchInjection(10, TOUCH_FEEDBACK_INDIRECT)) return;
+    // Инициализация touch-инъекции — один раз на экземпляр (повторный вызов
+    // на каждом касании только платил бы оверхед без нужды).
+    if (!touchInjected_) {
+        if (!InitializeTouchInjection(10, TOUCH_FEEDBACK_INDIRECT)) return;
+        touchInjected_ = true;
+    }
     const double xn = std::isfinite(static_cast<double>(xRaw)) ? std::clamp(static_cast<double>(xRaw) / 65535.0, 0.0, 1.0) : 0.0;
     const double yn = std::isfinite(static_cast<double>(yRaw)) ? std::clamp(static_cast<double>(yRaw) / 65535.0, 0.0, 1.0) : 0.0;
     const LONG px = static_cast<LONG>(std::lround(
@@ -320,9 +328,13 @@ void Input::receiveBinary(const uint8_t* data, size_t len) {
                 hasPointerSeq_ = true;
             }
         }
-        mouse(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK,
-            normCoord(static_cast<double>(xRaw) / 65535.0, bounds_.left, bounds_.right, SM_XVIRTUALSCREEN, SM_CXVIRTUALSCREEN),
-            normCoord(static_cast<double>(yRaw) / 65535.0, bounds_.top, bounds_.bottom, SM_YVIRTUALSCREEN, SM_CYVIRTUALSCREEN));
+        // mods бит 0x80 — noMove: не двигать курсор, только нажатие/отпускание
+        // кнопки (тап при скрытом курсоре не должен уводить его из-под прицела).
+        if (!(data[1] & 0x80u)) {
+            mouse(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK,
+                normCoord(static_cast<double>(xRaw) / 65535.0, bounds_.left, bounds_.right, SM_XVIRTUALSCREEN, SM_CXVIRTUALSCREEN),
+                normCoord(static_cast<double>(yRaw) / 65535.0, bounds_.top, bounds_.bottom, SM_YVIRTUALSCREEN, SM_CYVIRTUALSCREEN));
+        }
         mouseButton(button, tag == 0x02);
         break;
     }
@@ -419,9 +431,14 @@ void Input::receive(std::string_view message) {
                 }
             }
         }
-        mouse(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK,
-            normCoord(xv.num(), bounds_.left, bounds_.right, SM_XVIRTUALSCREEN, SM_CXVIRTUALSCREEN),
-            normCoord(yv.num(), bounds_.top, bounds_.bottom, SM_YVIRTUALSCREEN, SM_CYVIRTUALSCREEN));
+        // pointer с noMove (бит 0x80 в двоичном протоколе, поле "noMove" в JSON):
+        // не двигать курсор, только нажатие/отпускание кнопки.
+        const bool noMove = type == "pointer" && e.boolean("noMove", false);
+        if (!noMove) {
+            mouse(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK,
+                normCoord(xv.num(), bounds_.left, bounds_.right, SM_XVIRTUALSCREEN, SM_CXVIRTUALSCREEN),
+                normCoord(yv.num(), bounds_.top, bounds_.bottom, SM_YVIRTUALSCREEN, SM_CYVIRTUALSCREEN));
+        }
         if (type == "wheel") {
             handleWheel(e.num("dx", 0.), e.num("dy", 0.));
         } else if (action == "down" || action == "up") {

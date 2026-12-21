@@ -323,7 +323,7 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
       y = (clientY - frame.top) / Math.max(1, frame.height - 1);
     return { x: clamp(x), y: clamp(y) };
   }
-  function pointer(action, button, flags = 0, detail = 0) {
+  function pointer(action, button, flags = 0, detail = 0, noMove = false) {
     if (action === 'down') {
       const now = performance.now();
       const frame = zoom.frame;
@@ -350,6 +350,8 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
       clickCount: detail || lastClick.count || 1,
       modifiers: flags,
     };
+    // noMove: не двигать курсор на хосте (тап/кнопка при скрытом курсоре)
+    if (noMove) event.noMove = true;
     send(event);
     renderCursor();
   }
@@ -772,13 +774,13 @@ export function installInput({ stage, zoom, touchViewer, touchCursor, softKeyboa
     syncCursor() {
       renderCursor();
     },
-    mouseButtonDown(button) {
+    mouseButtonDown(button, noMove = false) {
       if (!zoom.frame || !buttonBits[button]) return;
       moveTrackpad(0, 0);
-      if (!(state.buttons & buttonBits[button])) pointer('down', button, modifiers());
+      if (!(state.buttons & buttonBits[button])) pointer('down', button, modifiers(), 0, noMove);
     },
-    mouseButtonUp(button) {
-      if (state.buttons & buttonBits[button]) pointer('up', button, modifiers());
+    mouseButtonUp(button, noMove = false) {
+      if (state.buttons & buttonBits[button]) pointer('up', button, modifiers(), 0, noMove);
     },
     dragTrackpad(dx, dy) {
       if (!zoom.frame) return;
