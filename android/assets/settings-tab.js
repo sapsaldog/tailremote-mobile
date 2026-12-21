@@ -400,19 +400,33 @@
     }
   }
 
+  /** min/max поля (если объявлены на странице) должны попадать в ожидаемый диапазон. */
+  function rangeCompatible(input, min, max) {
+    var lo = parseFloat(input.getAttribute('min'));
+    var hi = parseFloat(input.getAttribute('max'));
+    if (!isNaN(lo) && (lo < min || lo > max)) return false;
+    if (!isNaN(hi) && (hi < min || hi > max)) return false;
+    return true;
+  }
+
   function postProcessStream(host) {
     streamFpsInput = null;
     streamBitrateInput = null;
     var inputs = host.querySelectorAll('input[type="number"]');
     if (inputs.length) {
       var fps = inputs[0];
+      var bitrate = inputs.length > 1 ? inputs[1] : null;
+      // Если страница изменилась и поля объявляют чужие диапазоны — не переопределяем и не клампим.
+      if (!rangeCompatible(fps, 1, 120) || (bitrate && !rangeCompatible(bitrate, 1, 50))) {
+        console.warn('[TailRemote] Поля настроек потока не совпадают с ожиданиями — переопределение диапазонов пропущено');
+        return;
+      }
       streamFpsInput = fps;
       fps.setAttribute('min', '1');
       fps.setAttribute('max', '120');
       fps.setAttribute('step', '1');
       fps.title = '1–120 кадров/с';
-      if (inputs.length > 1) {
-        var bitrate = inputs[1];
+      if (bitrate) {
         streamBitrateInput = bitrate;
         bitrate.setAttribute('min', '1');
         bitrate.setAttribute('max', '50');
@@ -900,11 +914,6 @@
       try { serverInput.focus(); } catch (e) { /* ok */ }
     }
     call('toast', 'QR-код прочитан: ' + u);
-  };
-
-  window.__trOnSettingsChanged = function (key, value) {
-    var cfg = readSettings();
-    if (key === 'server' && serverListWrap) fillServerList(cfg);
   };
 
   // ---------------------------------------------------------------- установка

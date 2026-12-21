@@ -15,4 +15,25 @@
     <string name="scan_switch">Камера</string>
     <string name="scan_cancel">Отмена</string>
     <string name="scan_fail">Не удалось включить камеру. Проверьте разрешения.</string>
+
+    <!-- Экран сеанса (MainActivity) -->
+    <string name="fail_retry">Повторить</string>
+    <string name="fail_browser">В браузере</string>
+    <string name="fail_change_server">Изменить сервер</string>
+    <string name="fail_trust">Доверить сертификат</string>
+    <string name="connect_bad_url">Некорректный адрес сервера</string>
+    <string name="download_started">Загрузка: %1$s</string>
+    <string name="download_manager_missing">Загрузчик недоступен</string>
+    <string name="download_failed">Не удалось начать загрузку</string>
+    <string name="download_no_permission">Нет разрешения на запись файлов — загрузка не начата</string>
+    <string name="file_chooser_title">Выберите файл</string>
+    <string name="ssl_dialog_title">Недоверенный сертификат</string>
+    <string name="ssl_dialog_message">Сервер: %1$s\n\nОтпечаток SHA-256:\n%2$s\n\nДоверять этому сертификату? Подтверждайте, только если сервер — ваш.</string>
+    <string name="ssl_trust">Доверять</string>
+    <string name="ssl_cancel">Отмена</string>
+    <string name="ssl_not_enabled">Сертификат сервера не доверен. Включите принятие самоподписанных сертификатов в настройках или измените сервер.</string>
+    <string name="ssl_extract_failed">Не удалось извлечь сертификат сервера. Соединение отклонено.</string>
+    <string name="ssl_fingerprint_failed">Не удалось вычислить отпечаток сертификата. Соединение отклонено.</string>
+    <string name="ssl_changed">Сертификат сервера изменился (%1$s). Соединение отклонено. Если замена намеренна — нажмите «Доверить сертификат».</string>
+    <string name="ssl_rejected">Соединение отклонено. Сертификат сервера не сохранён.</string>
 </resources>

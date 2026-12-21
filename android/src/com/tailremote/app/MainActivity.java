@@ -1,5 +1,6 @@
 package com.tailremote.app;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.DownloadManager;
 import android.content.ClipData;
@@ -45,7 +46,6 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
-import java.net.URLEncoder;
 import java.security.MessageDigest;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
@@ -63,12 +63,12 @@ public class MainActivity extends Activity {
     static final String KEY_SAVED = "saved";
     static final String KEY_KEEP_SCREEN_ON = "keepScreenOn";
     static final String KEY_IGNORE_SSL = "ignoreSslErrors";
-    static final String KEY_BUTTON_POS = "buttonPos";
     static final String KEY_PIN_PREFIX = "pin://";
     public static final String EXTRA_SERVER = "server";
 
     private static final int REQ_FILE = 102;
     private static final int REQ_SCAN = 103;
+    private static final int REQ_STORAGE = 104;
 
     private WebView webView;
     private FrameLayout rootLayout;
@@ -85,8 +85,14 @@ public class MainActivity extends Activity {
     private volatile String currentOrigin;
     private volatile boolean failBarVisible;
     private Button trustBtn;
+    private android.window.OnBackInvokedCallback backCallback;
     private String pendingTrustOrigin;
     private String pendingTrustFingerprint;
+    // отложенная загрузка (ожидает разрешение на запись на API 26–28)
+    private String pendingDownloadUrl;
+    private String pendingDownloadUserAgent;
+    private String pendingDownloadDisposition;
+    private String pendingDownloadMime;
 
     // ---------------------------------------------------------------- lifecycle
 
@@ -137,7 +143,7 @@ public class MainActivity extends Activity {
 
         // «Доверить сертификат» — видна только при смене отпечатка (TOFU)
         trustBtn = new Button(this);
-        trustBtn.setText("Доверить сертификат");
+        trustBtn.setText(R.string.fail_trust);
         trustBtn.setTextSize(12);
         trustBtn.setAllCaps(false);
         trustBtn.setVisibility(View.GONE);
@@ -157,7 +163,7 @@ public class MainActivity extends Activity {
         failBtns.addView(trustBtn);
 
         Button retryBtn = new Button(this);
-        retryBtn.setText("Повторить");
+        retryBtn.setText(R.string.fail_retry);
         retryBtn.setTextSize(12);
         retryBtn.setAllCaps(false);
         retryBtn.setOnClickListener(new View.OnClickListener() {
@@ -166,7 +172,7 @@ public class MainActivity extends Activity {
         failBtns.addView(retryBtn);
 
         Button browserBtn = new Button(this);
-        browserBtn.setText("В браузере");
+        browserBtn.setText(R.string.fail_browser);
         browserBtn.setTextSize(12);
         browserBtn.setAllCaps(false);
         browserBtn.setOnClickListener(new View.OnClickListener() {
@@ -178,7 +184,7 @@ public class MainActivity extends Activity {
         failBtns.addView(browserBtn);
 
         Button failBtn = new Button(this);
-        failBtn.setText("Изменить сервер");
+        failBtn.setText(R.string.fail_change_server);
         failBtn.setTextSize(12);
         failBtn.setAllCaps(false);
         failBtn.setOnClickListener(new View.OnClickListener() {
@@ -209,6 +215,28 @@ public class MainActivity extends Activity {
                 webView.loadUrl(server);
             }
         }
+
+        // API 33+: предикательная кнопка «назад» через OnBackInvokedDispatcher
+        if (Build.VERSION.SDK_INT >= 33) {
+            backCallback = new android.window.OnBackInvokedCallback() {
+                @Override public void onBackInvoked() { handleBack(); }
+            };
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, backCallback);
+        }
+    }
+
+    /** Общая логика кнопки «назад»: настройки → скрыть плашку → выход (поведение прежнее). */
+    private void handleBack() {
+        if (overlayOpen) {
+            webView.evaluateJavascript("window.__trCloseSettings && window.__trCloseSettings();", null);
+            overlayOpen = false;
+            return;
+        }
+        if (failBarVisible) {
+            hideFail();
+        }
+        finish();
     }
 
     /** Создаёт WebView со всей конфигурацией (используется и при восстановлении после падения renderer). */
@@ -273,6 +301,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (backCallback != null) {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
+            backCallback = null;
+        }
         if (webView != null) {
             FrameLayout parent = (FrameLayout) webView.getParent();
             if (parent != null) parent.removeView(webView);
@@ -289,15 +321,9 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (overlayOpen) {
-            webView.evaluateJavascript("window.__trCloseSettings && window.__trCloseSettings();", null);
-            overlayOpen = false;
-            return;
-        }
-        if (failBarVisible) {
-            hideFail();
-        }
-        super.onBackPressed();
+        // API 33+ обрабатывается OnBackInvokedCallback (см. onCreate)
+        if (Build.VERSION.SDK_INT >= 33) return;
+        handleBack();
     }
 
     @Override
@@ -340,14 +366,12 @@ public class MainActivity extends Activity {
         SharedPreferences.Editor e = prefs.edit();
         if (!prefs.contains(KEY_KEEP_SCREEN_ON)) e.putBoolean(KEY_KEEP_SCREEN_ON, true);
         if (!prefs.contains(KEY_IGNORE_SSL)) e.putBoolean(KEY_IGNORE_SSL, true);
-        if (!prefs.contains(KEY_BUTTON_POS)) e.putString(KEY_BUTTON_POS, "tr");
         e.apply();
     }
 
     String getServer() { return prefs.getString(KEY_SERVER, ""); }
     boolean getKeepScreenOn() { return prefs.getBoolean(KEY_KEEP_SCREEN_ON, true); }
     boolean getIgnoreSslErrors() { return prefs.getBoolean(KEY_IGNORE_SSL, true); }
-    String getButtonPos() { return prefs.getString(KEY_BUTTON_POS, "tr"); }
 
     String getSavedServersJson() { return savedJson(this); }
 
@@ -386,17 +410,6 @@ public class MainActivity extends Activity {
             applyKeepScreenOn();
         } else if (KEY_IGNORE_SSL.equals(key)) {
             e.putBoolean(key, bool);
-        } else if (KEY_BUTTON_POS.equals(key)) {
-            e.putString(key, value);
-            final String v = value;
-            runOnUiThread(new Runnable() {
-                @Override public void run() {
-                    webView.evaluateJavascript(
-                            "window.__trOnSettingsChanged && window.__trOnSettingsChanged('buttonPos', '"
-                                    + v.replace("'", "") + "');",
-                            null);
-                }
-            });
         }
         e.apply();
     }
@@ -406,7 +419,7 @@ public class MainActivity extends Activity {
     void connectTo(String rawUrl) {
         String url = normalizeUrl(rawUrl);
         if (url == null) {
-            toast("Некорректный адрес сервера");
+            toast(getString(R.string.connect_bad_url));
             return;
         }
         prefs.edit().putString(KEY_SERVER, url).apply();
@@ -595,6 +608,21 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- загрузки и файлы
 
     private void handleDownload(String url, String userAgent, String contentDisposition, String mimeType) {
+        // API 26–28: запись в Downloads без WRITE_EXTERNAL_STORAGE закончится отказом —
+        // запрашиваем разрешение и продолжаем в onRequestPermissionsResult
+        if (Build.VERSION.SDK_INT <= 28
+                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            pendingDownloadUrl = url;
+            pendingDownloadUserAgent = userAgent;
+            pendingDownloadDisposition = contentDisposition;
+            pendingDownloadMime = mimeType;
+            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_STORAGE);
+            return;
+        }
+        startDownload(url, userAgent, contentDisposition, mimeType);
+    }
+
+    private void startDownload(String url, String userAgent, String contentDisposition, String mimeType) {
         try {
             String fileName = URLUtil.guessFileName(url, contentDisposition, mimeType);
             DownloadManager.Request r = new DownloadManager.Request(Uri.parse(url));
@@ -612,12 +640,32 @@ public class MainActivity extends Activity {
             DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
             if (dm != null) {
                 dm.enqueue(r);
-                toast("Загрузка: " + fileName);
+                toast(getString(R.string.download_started, fileName));
             } else {
-                toast("Загрузчик недоступен");
+                toast(getString(R.string.download_manager_missing));
             }
+        } catch (SecurityException se) {
+            toast(getString(R.string.download_no_permission));
         } catch (Exception e) {
-            toast("Не удалось начать загрузку");
+            toast(getString(R.string.download_failed));
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_STORAGE) {
+            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (granted && pendingDownloadUrl != null) {
+                startDownload(pendingDownloadUrl, pendingDownloadUserAgent,
+                        pendingDownloadDisposition, pendingDownloadMime);
+            } else if (!granted) {
+                toast(getString(R.string.download_no_permission));
+            }
+            pendingDownloadUrl = null;
+            pendingDownloadUserAgent = null;
+            pendingDownloadDisposition = null;
+            pendingDownloadMime = null;
         }
     }
 
@@ -625,11 +673,16 @@ public class MainActivity extends Activity {
         String server = getServer();
         if (TextUtils.isEmpty(server)) return false;
         Uri s = Uri.parse(server);
-        return TextUtils.equals(s.getHost(), u.getHost())
-                && (s.getPort() == u.getPort()
-                    || ("http".equals(s.getScheme()) && u.getPort() == -1 && s.getPort() == 80)
-                    || ("https".equals(s.getScheme()) && u.getPort() == -1 && s.getPort() == 443)
-                    || (u.getPort() == -1 && (s.getPort() == 80 || s.getPort() == 443)));
+        if (!TextUtils.equals(s.getHost(), u.getHost())) return false;
+        if (!TextUtils.equals(s.getScheme(), u.getScheme())) return false;
+        return normalizePort(s) == normalizePort(u);
+    }
+
+    /** Порт с подстановкой значения по умолчанию для схемы (http→80, https→443). */
+    private static int normalizePort(Uri u) {
+        int port = u.getPort();
+        if (port != -1) return port;
+        return "https".equals(u.getScheme()) ? 443 : 80;
     }
 
     /** Нормализует URL в origin: scheme://host:port (порты по умолчанию 80/443 подставляются). */
@@ -713,7 +766,7 @@ public class MainActivity extends Activity {
             if (!getIgnoreSslErrors()) {
                 handler.cancel();
                 lastError = "SSL: " + error.getUrl() + " — " + error.getPrimaryError();
-                showFail("Сертификат сервера не доверен. Включите принятие самоподписанных сертификатов в настройках или измените сервер.");
+                showFail(getString(R.string.ssl_not_enabled));
                 return;
             }
             java.security.cert.X509Certificate cert = null;
@@ -724,7 +777,7 @@ public class MainActivity extends Activity {
             if (cert == null) {
                 handler.cancel();
                 lastError = "SSL: сертификат не извлечён — " + error.getUrl();
-                showFail("Не удалось извлечь сертификат сервера. Соединение отклонено.");
+                showFail(getString(R.string.ssl_extract_failed));
                 return;
             }
             final String fp;
@@ -733,7 +786,7 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 handler.cancel();
                 lastError = "SSL: ошибка вычисления отпечатка — " + error.getUrl();
-                showFail("Не удалось вычислить отпечаток сертификата. Соединение отклонено.");
+                showFail(getString(R.string.ssl_fingerprint_failed));
                 return;
             }
             final String origin = originOf(error.getUrl());
@@ -752,8 +805,7 @@ public class MainActivity extends Activity {
                 lastError = "SSL: отпечаток сертификата изменился — " + error.getUrl();
                 pendingTrustOrigin = origin;
                 pendingTrustFingerprint = fp;
-                showFail("Сертификат сервера изменился (" + host + "). Соединение отклонено. "
-                        + "Если замена намеренна — нажмите «Доверить сертификат».", true);
+                showFail(getString(R.string.ssl_changed, host), true);
             }
         }
 
@@ -845,10 +897,9 @@ public class MainActivity extends Activity {
     /** Диалог первого доверия: хост + отпечаток, «Доверять» / «Отмена». */
     private void askTrust(final SslErrorHandler handler, String host, final String fp, final String origin) {
         new android.app.AlertDialog.Builder(this)
-                .setTitle("Недоверенный сертификат")
-                .setMessage("Сервер: " + host + "\n\nОтпечаток SHA-256:\n" + fp
-                        + "\n\nДоверять этому сертификату? Подтверждайте, только если сервер — ваш.")
-                .setPositiveButton("Доверять", new android.content.DialogInterface.OnClickListener() {
+                .setTitle(R.string.ssl_dialog_title)
+                .setMessage(getString(R.string.ssl_dialog_message, host, fp))
+                .setPositiveButton(R.string.ssl_trust, new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         if (origin != null && fp != null) {
                             prefs.edit().putString(KEY_PIN_PREFIX + origin, fp).apply();
@@ -856,18 +907,18 @@ public class MainActivity extends Activity {
                         handler.proceed();
                     }
                 })
-                .setNegativeButton("Отмена", new android.content.DialogInterface.OnClickListener() {
+                .setNegativeButton(R.string.ssl_cancel, new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         handler.cancel();
                         lastError = "SSL: пользователь отклонил сертификат — " + host;
-                        showFail("Соединение отклонено. Сертификат сервера не сохранён.");
+                        showFail(getString(R.string.ssl_rejected));
                     }
                 })
                 .setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
                     @Override public void onCancel(android.content.DialogInterface d) {
                         handler.cancel();
                         lastError = "SSL: диалог доверия закрыт — " + host;
-                        showFail("Соединение отклонено. Сертификат сервера не сохранён.");
+                        showFail(getString(R.string.ssl_rejected));
                     }
                 })
                 .show();
@@ -911,8 +962,12 @@ public class MainActivity extends Activity {
             intent.setType("*/*");
             intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
             try {
-                startActivityForResult(Intent.createChooser(intent, "Выберите файл"), REQ_FILE);
+                startActivityForResult(Intent.createChooser(intent, getString(R.string.file_chooser_title)), REQ_FILE);
             } catch (Exception e) {
+                // выборщик не открылся — сообщаем веб-странице об отмене
+                if (MainActivity.this.filePathCallback != null) {
+                    MainActivity.this.filePathCallback.onReceiveValue(null);
+                }
                 MainActivity.this.filePathCallback = null;
                 return false;
             }

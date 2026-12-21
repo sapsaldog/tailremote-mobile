@@ -264,7 +264,8 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback, Ca
             Camera.Parameters p = camera.getParameters();
             p.setPreviewFormat(ImageFormat.NV21);
             camera.setParameters(p);
-            camera.setPreviewCallback(this);
+            addPreviewBuffers(camera, p);
+            camera.setPreviewCallbackWithBuffer(this);
         } catch (Exception e) {
             camera = null;
             try {
@@ -273,7 +274,8 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback, Ca
                 Camera.Parameters p = camera.getParameters();
                 p.setPreviewFormat(ImageFormat.NV21);
                 camera.setParameters(p);
-                camera.setPreviewCallback(this);
+                addPreviewBuffers(camera, p);
+                camera.setPreviewCallbackWithBuffer(this);
             } catch (Exception e2) {
                 camera = null;
                 toast(getString(R.string.scan_fail));
@@ -293,7 +295,7 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback, Ca
         afInProgress = false;
         kickDone = false;
         if (camera != null) {
-            try { camera.setPreviewCallback(null); } catch (Exception ignored) { }
+            try { camera.setPreviewCallbackWithBuffer(null); } catch (Exception ignored) { }
             try { camera.cancelAutoFocus(); } catch (Exception ignored) { }
             try { camera.stopPreview(); } catch (Exception ignored) { }
             try { camera.release(); } catch (Exception ignored) { }
@@ -572,20 +574,46 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback, Ca
 
     // ---------------------------------------------------------------- декодирование
 
+    /** Выдаёт два переиспользуемых NV21-буфера под колбэк превью (без аллокаций на кадр). */
+    private void addPreviewBuffers(Camera cam, Camera.Parameters p) {
+        Camera.Size ps = p.getPreviewSize();
+        int bufSize = ps.width * ps.height * 3 / 2; // NV21: Y + чередующиеся UV
+        for (int i = 0; i < 2; i++) {
+            try { cam.addCallbackBuffer(new byte[bufSize]); } catch (Exception ignored) { }
+        }
+    }
+
+    private void recycle(Camera cam, byte[] data) {
+        try { cam.addCallbackBuffer(data); } catch (Exception ignored) { }
+    }
+
     @Override
     public void onPreviewFrame(byte[] data, Camera cam) {
-        if (done.get() || data == null || cam != camera) return;
-        if ((frameCount++ % 3) != 0) return; // декодируем каждый 3-й кадр
+        if (done.get() || data == null || cam != camera) {
+            if (data != null) recycle(cam, data);
+            return;
+        }
+        if ((frameCount++ % 3) != 0) { // декодируем каждый 3-й кадр
+            recycle(cam, data);
+            return;
+        }
         int w = previewW, h = previewH;
-        if (w <= 0 || h <= 0 || data.length < w * h) return;
+        if (w <= 0 || h <= 0 || data.length < w * h) {
+            recycle(cam, data);
+            return;
+        }
         // Если предыдущий кадр ещё декодируется — пропускаем этот, не копим очередь.
-        if (!decodeBusy.compareAndSet(false, true)) return;
+        if (!decodeBusy.compareAndSet(false, true)) {
+            recycle(cam, data);
+            return;
+        }
         byte[] buf = decodeBuf;
         if (buf == null || buf.length < w * h) {
             buf = new byte[w * h];
             decodeBuf = buf;
         }
         System.arraycopy(data, 0, buf, 0, w * h);
+        recycle(cam, data); // кадр скопирован — буфер можно вернуть камере
         final byte[] frame = buf;
         final int fw = w, fh = h;
         Handler hd = decodeHandler;
