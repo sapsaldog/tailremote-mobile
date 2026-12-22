@@ -108,7 +108,7 @@
     '.trQrBtn:active{background:rgba(255,255,255,.14)}',
     '.trQrBtn svg{width:22px;height:22px;pointer-events:none}',
     '#toolbar,#revealBar{display:none!important}',
-    'dialog#panel{display:none!important}'
+    'body:not(.trUpdatePanel) dialog#panel{display:none!important}'
   ].join('\n');
 
   var GEAR_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>';
@@ -379,6 +379,7 @@
         }
       }, 600);
     }
+    if (!inputs.length) return; // the official viewer has no FPS and bitrate fields
     // Подсказка о допустимых диапазонах.
     var hint = host.querySelector('p.sub');
     var note = el('p', {
@@ -650,7 +651,7 @@
         class: 'trBtn trBtnBlock',
         text: '⬇  ' + T('Update host'),
         style: 'margin-top:6px;margin-bottom:0',
-        onclick: function () { clickViewer('updateButton'); }
+        onclick: openUpdatePanel
       }));
     }
     if (secSession.childNodes.length > 1) body.appendChild(secSession);
@@ -743,11 +744,24 @@
     document.body.appendChild(overlay);
   }
 
-  function clickViewer(id) {
+  // The viewer shows an update in its own panel, which stays hidden otherwise: the settings use its contents.
+  function openUpdatePanel() {
     close();
     setTimeout(function () {
-      var t = document.getElementById(id);
-      if (t) t.click();
+      var btn = document.getElementById('updateButton');
+      var p = viewerPanelEl();
+      if (!btn || !p) return;
+      document.body.classList.add('trUpdatePanel');
+      btn.click();
+      if (!p.open) {
+        document.body.classList.remove('trUpdatePanel');
+        return;
+      }
+      call('overlay', true); // the Back button closes the panel
+      p.addEventListener('close', function () {
+        document.body.classList.remove('trUpdatePanel');
+        if (!overlay.classList.contains('trOpen')) call('overlay', false);
+      }, { once: true });
     }, 90);
   }
 

@@ -40,7 +40,7 @@
 
 ## 게임 모드
 
-수정된 Windows 호스트가 필요합니다. 설정 버튼 아래의 게임패드 버튼으로 켜고 끕니다. 켠 상태에서 약 0.5초 길게 누르면 게임 모드 설정이 열립니다. 앱을 새로 열면 항상 꺼져 있습니다.
+수정된 Windows 호스트에서만 됩니다. 공식 호스트에 연결하면 게임패드 버튼이 보이지 않습니다. 버튼은 설정 버튼 아래에 있고, 누르면 켜지거나 꺼집니다. 켠 상태에서 약 0.5초 길게 누르면 게임 모드 설정이 열립니다. 앱을 새로 열면 항상 꺼져 있습니다.
 
 ### 제스처
 
@@ -104,7 +104,7 @@ JDK 17 이상과 Android SDK 패키지 `platforms;android-34`, `build-tools;34.0
 
 ```bash
 ./build-apk.sh
-# → build/TailRemote-1.1-sapsaldog.2.apk
+# → build/TailRemote-1.1-sapsaldog.3.apk
 ```
 
 버전은 `AndroidManifest.xml`에서 가져오며 `--version`과 `--version-code`로 바꿀 수 있습니다. 모든 옵션은 `./build-apk.sh --help`에 나옵니다.
@@ -112,7 +112,7 @@ JDK 17 이상과 Android SDK 패키지 `platforms;android-34`, `build-tools;34.0
 **Windows** (원본에 있던 스크립트이며 이 포크에서는 시험하지 않았습니다. `%LOCALAPPDATA%\TailRemoteBuild`에 도구가 있어야 합니다):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File android\build-apk.ps1 -Version 1.1-sapsaldog.2 -VersionCode 1002
+powershell -ExecutionPolicy Bypass -File android\build-apk.ps1 -Version 1.1-sapsaldog.3 -VersionCode 1003
 ```
 
 - 버전 코드는 새 버전마다 커져야 합니다.

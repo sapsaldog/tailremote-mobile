@@ -3,6 +3,18 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Entries up to 1.1 come from the original version and are in Russian. / 1.1까지는 원본의 기록이라 러시아어입니다.
 
+## [1.1-sapsaldog.3] — 2026-12-22
+
+### Fixed / 수정
+
+- The gamepad button appears only with the modified Windows host. Game mode does not work with an official host, so the
+  button did nothing there. / 게임패드 버튼은 수정된 Windows 호스트에 연결했을 때만 보입니다. 공식 호스트에서는 게임
+  모드가 되지 않아서 버튼을 눌러도 반응이 없었습니다.
+- "Update host" in the settings opens the update panel, which stayed hidden. / 설정의 '호스트 업데이트'를 누르면 업데이트
+  창이 열립니다. 전에는 창이 숨겨진 채로 남아 있었습니다.
+- The note about the FPS and bitrate limits appears only when those fields exist. / FPS·비트레이트 범위 안내는 그 입력란이
+  있을 때만 나옵니다.
+
 ## [1.1-sapsaldog.2] — 2026-12-22
 
 The first release with a ready-made APK. The app itself works like 1.1-sapsaldog.1. / APK를 배포하는 첫 릴리스입니다.

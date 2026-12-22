@@ -438,6 +438,7 @@
 
   var CSS = [
     '#gmToggle{position:fixed;z-index:2147483600;top:calc(max(12px,env(safe-area-inset-top,0px)) + 54px);right:max(12px,env(safe-area-inset-right,0px));width:44px;height:44px;padding:0;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(18,18,22,.62);-webkit-backdrop-filter:blur(12px) saturate(140%);backdrop-filter:blur(12px) saturate(140%);color:#f4f4f5;box-shadow:0 8px 32px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;opacity:.65;transition:opacity .2s,background .2s,border-color .2s,transform .08s;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;font-family:inherit}',
+    '#gmToggle[hidden]{display:none}',
     '#gmToggle svg{width:23px;height:23px;pointer-events:none;display:block}',
     '#gmToggle:active,#gmToggle.gmHolding{opacity:1;transform:scale(.95)}',
     '#gmToggle[aria-pressed=true]{opacity:1;background:rgba(37,99,235,.92);border-color:rgba(147,197,253,.75);color:#fff;box-shadow:0 8px 28px rgba(37,99,235,.45),inset 0 1px 0 rgba(255,255,255,.25)}',
@@ -1109,6 +1110,7 @@
     toggleEl.setAttribute('aria-pressed', 'false');
     toggleEl.title = T('Game mode (long press while on for settings)');
     toggleEl.innerHTML = GAMEPAD_SVG;
+    toggleEl.hidden = true; // see showToggleIfSupported()
     document.body.appendChild(toggleEl);
 
     layerEl = document.createElement('div');
@@ -1940,6 +1942,16 @@
 
   // ------------------------------------------------------------------ запуск
 
+  // Game mode works through window.__trViewer, which only the viewer of the modified Windows host has.
+  // On an official host the button could not do anything, so it stays hidden there.
+  function showToggleIfSupported() {
+    var tries = 0;
+    (function check() {
+      if (getViewer()) toggleEl.hidden = false;
+      else if (++tries < 240) setTimeout(check, 500);
+    })();
+  }
+
   var bootAttempts = 0;
   function boot() {
     if (!document.body) {
@@ -1947,6 +1959,7 @@
       return;
     }
     if (!initDom()) return;
+    showToggleIfSupported();
     window.addEventListener('resize', function () {
       if (!active) return;
       endStick();

@@ -50,7 +50,7 @@ The host is the program that runs on the computer you connect to.
    - Tailscale: `https://machine-name.ts.net:7443`
    - Local network: `https://ip-address:7444`
 
-For game mode, tap the gamepad button. Press and hold it to open its settings.
+For game mode, tap the gamepad button. Press and hold it to open its settings. The button appears only when you are connected to the modified Windows host.
 
 ### Windows host (optional)
 
@@ -67,7 +67,7 @@ You need this only for game mode and for the FPS and bitrate settings.
 ```bash
 cd android
 ./build-apk.sh
-# → android/build/TailRemote-1.1-sapsaldog.2.apk
+# → android/build/TailRemote-1.1-sapsaldog.3.apk
 ```
 
 **Android, on Windows:** `android\build-apk.ps1` from the original version. It has not been tested with this fork.

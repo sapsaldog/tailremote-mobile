@@ -40,7 +40,7 @@ If a page does not load, a bar at the top shows the error code and the buttons R
 
 ## Game mode
 
-Needs the modified Windows host. The gamepad button under the settings button turns game mode on and off. Press and hold it (about 0.5 s) while game mode is on to open its settings. Game mode is always off when the app starts.
+Works only with the modified Windows host; with an official host the gamepad button does not appear. The button is under the settings button and turns game mode on and off. Press and hold it (about 0.5 s) while game mode is on to open its settings. Game mode is always off when the app starts.
 
 ### Gestures
 
@@ -104,7 +104,7 @@ You need a JDK (17 or newer) and the Android SDK packages `platforms;android-34`
 
 ```bash
 ./build-apk.sh
-# → build/TailRemote-1.1-sapsaldog.2.apk
+# → build/TailRemote-1.1-sapsaldog.3.apk
 ```
 
 The version comes from `AndroidManifest.xml`; `--version` and `--version-code` replace it. `./build-apk.sh --help` lists all options.
@@ -112,7 +112,7 @@ The version comes from `AndroidManifest.xml`; `--version` and `--version-code` r
 **Windows** (script of the original version, not tested with this fork; needs the tools in `%LOCALAPPDATA%\TailRemoteBuild`):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File android\build-apk.ps1 -Version 1.1-sapsaldog.2 -VersionCode 1002
+powershell -ExecutionPolicy Bypass -File android\build-apk.ps1 -Version 1.1-sapsaldog.3 -VersionCode 1003
 ```
 
 - The version code must grow with every release.

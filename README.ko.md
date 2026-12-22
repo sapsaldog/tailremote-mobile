@@ -50,7 +50,7 @@ Tailscale 네트워크에서 쓰는 원격 데스크톱 [TailRemote](https://git
    - Tailscale: `https://기기-이름.ts.net:7443`
    - 로컬 네트워크: `https://IP-주소:7444`
 
-게임 모드는 게임패드 버튼을 누르면 켜지고, 길게 누르면 설정이 열립니다.
+게임 모드는 게임패드 버튼을 누르면 켜지고, 길게 누르면 설정이 열립니다. 이 버튼은 수정된 Windows 호스트에 연결했을 때만 보입니다.
 
 ### Windows 호스트 (선택)
 
@@ -67,7 +67,7 @@ Tailscale 네트워크에서 쓰는 원격 데스크톱 [TailRemote](https://git
 ```bash
 cd android
 ./build-apk.sh
-# → android/build/TailRemote-1.1-sapsaldog.2.apk
+# → android/build/TailRemote-1.1-sapsaldog.3.apk
 ```
 
 **안드로이드 앱, Windows에서:** 원본에 있던 `android\build-apk.ps1`을 씁니다. 이 포크에서는 아직 시험해 보지 않았습니다.
