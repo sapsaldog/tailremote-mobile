@@ -1,145 +1,92 @@
-# TailRemote Custom – 한국어·영어 포크 / Korean & English fork
+# TailRemote Custom
 
-> **비공식 수정판입니다. This is an unofficial, modified version.**
-> 원본 / Based on: [Hamalekk/tailremote-custom](https://github.com/Hamalekk/tailremote-custom) 1.1,
-> [LewisOrton/tailremote](https://github.com/LewisOrton/tailremote) (© LewisOrton). 라이선스 / Licence: AGPL-3.0.
-> 고친 날짜 / Modified: 2026-12-22. 고친 내용 / Changes: `android/`, [CHANGELOG.md](CHANGELOG.md).
+**English** · [한국어](README.ko.md) · [Русский](README.ru.md)
 
-## 한국어
+An Android app and a modified Windows host for [TailRemote](https://github.com/LewisOrton/tailremote), the remote desktop that runs over Tailscale.
 
-안드로이드 앱(`android/`)만 고쳤습니다. PC용 파일(`pc/`)은 원본 그대로입니다.
+> **Unofficial, modified version.** This is a fork of [Hamalekk/tailremote-custom](https://github.com/Hamalekk/tailremote-custom) 1.1, changed on 2026-12-22. It is not affiliated with the TailRemote project. All changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
-- **언어**: 러시아어만 있던 화면에 한국어와 영어를 넣었습니다. 폰 언어를 따라가고, Android 13 이상에서는
-  첫 화면 맨 아래에서 직접 고를 수도 있습니다.
-- **내 기기**: TailRemote가 켜진 컴퓨터를 Tailscale 네트워크에서 찾아 첫 화면에 보여 주고, 기기마다
-  연결 버튼을 둡니다. 저장된 서버, 주소 입력, QR 스캔은 그대로 있습니다.
-- **아이콘**: 공식 TailRemote 아이콘을 씁니다.
-- **빌드 스크립트**: macOS와 Linux에서 쓰는 `android/build-apk.sh`를 추가했습니다.
+## What this fork adds
 
-내 기기 목록은 이렇게 채워집니다. 안드로이드 앱은 Tailscale 앱의 기기 목록을 읽을 수 없어서, 이미 아는 컴퓨터나
-같은 Wi-Fi에서 스스로를 알리는 컴퓨터에 물어봅니다(`/api/device`, `/api/peers`). 그래서 처음 한 번은
-주소를 직접 입력해 연결하거나, 컴퓨터와 같은 Wi-Fi에서 앱을 열어야 합니다. 그다음부터는 목록이 저장됩니다.
+The changes are in the Android app. The source of the Windows host is the same as in Hamalekk's version.
 
-## English
+- **Languages:** Korean and English next to Russian, on every screen. The app follows the phone's language. On Android 13 and newer you can also choose a language at the bottom of the home screen.
+- **My Devices:** the home screen lists the computers on your Tailscale network that run TailRemote, each with its status and a Connect button. Saved servers, the address field and the QR scanner work as before.
+- **Icon:** the official TailRemote icon.
+- **Build script** for macOS and Linux.
+- **No ready-made APK or EXE files:** they were removed from the repository. You [build them from source](#build).
 
-Only the Android app (`android/`) is changed. The PC files (`pc/`) are the same as in the original.
+### How My Devices finds computers
 
-- **Languages**: Korean and English next to Russian. The app follows the phone's language; on Android 13 and
-  newer you can also choose it at the bottom of the home screen.
-- **My Devices**: the home screen lists the computers on your Tailscale network that run TailRemote, each with
-  a Connect button. Saved servers, the address field and the QR scanner work as before.
-- **Icon**: the official TailRemote icon.
-- **Build script** for macOS and Linux: `android/build-apk.sh`.
+An Android app cannot read the device list of the Tailscale app. Instead, it asks the computers it already knows and those that announce themselves on the same Wi-Fi. Each of them answers with the other computers it sees.
 
-How the list is filled: an Android app cannot read the device list of the Tailscale app, so it asks the computers it
-already knows, or those that announce themselves on the same Wi-Fi (`/api/device`, `/api/peers`). The first time,
-connect to one computer by address or open the app on the same Wi-Fi. After that the list is remembered.
+So the first time, connect to one computer by address, or open the app on the same Wi-Fi as a computer with the official host. After that the list is saved.
 
-## 빌드 / Build
+## Contents
 
-```bash
-cd android
-./build-apk.sh --version 1.1-sapsaldog.1 --version-code 1001   # → android/build/
-```
+| Folder | Contents |
+|---|---|
+| [`android/`](android/README.md) | Android app: source, build scripts, tests |
+| [`pc/`](pc/README.md) | Modified Windows host: source (`src/`), built web viewer (`Web/`), install script (`apply-pc.ps1`) |
 
-JDK 17+, Android SDK `platforms;android-34`, `build-tools;34.0.0`. 기본 서명 키는 저장소에 공개된
-`debug.keystore`라서 원본 1.1 위에 그대로 업데이트됩니다. / By default the APK is signed with the public
-`debug.keystore` of this repository, so it installs over the original 1.1 as an update.
+## What works with which host
 
----
+The host is the program that runs on the computer you connect to.
 
-*아래는 원본 README입니다 (러시아어). / The original README follows (Russian).*
+| | Official host (macOS, Windows, Linux) | Modified Windows host (`pc/`) |
+|---|:---:|:---:|
+| Remote desktop, My Devices, saved servers, QR scanner | ✓ | ✓ |
+| FPS (1–120) and bitrate (1–50 Mbps) | – | ✓ |
+| Game mode | – | ✓ |
 
-# TailRemote Custom — версия 1.1
-
-Кастомная сборка [TailRemote](https://github.com/LewisOrton/tailremote) —
-программы для удалённого доступа к ПК — для двух платформ: **ПК (Windows)**
-и **Android**. Версия релиза: **1.1** (история изменений — `CHANGELOG.md`).
-
-**Оригинальный репозиторий этой программы:**
-<https://github.com/LewisOrton/tailremote> (© LewisOrton, **AGPL-3.0**).
-Данный репозиторий — кастомная надстройка над оригиналом: исходники хоста с
-изменениями, готовая сборка для Windows и Android-приложение (WebView-обёртка
-над официальным веб-просмотрщиком с игровым режимом).
-
-## Состав
-
-| Папка       | Что внутри                                                                                        |
-|-------------|--------------------------------------------------------------------------------------------------|
-| `pc/`       | Готовая сборка хоста для Windows (`TailRemote.exe`, `Web/`, `apply-pc.ps1`), исходники с изменениями (`pc/src/`) и подробный README |
-| `android/`  | Исходники Android-приложения, скрипт сборки `build-apk.ps1`, готовый `TailRemote-1.1.apk` и README |
-
-## Что изменено (кратко)
-
-Подробности — в `pc/README.md` и `android/README.md`.
-
-- **Веб-просмотрщик**: настройки FPS (1–120) и битрейта (1–50 Мбит/с) вместо
-  переключателя Mode (Maxxing / Data Saver); тёмная тема панели всегда; чёткий
-  QR-код чёрным на белом квадрате; относительное движение мыши (тег 0x07),
-  сенсорная инъекция (тег 0x08), метод `moveTo`, сигнал видимости курсора
-  `cursor-visible`, ступенчатый буфер воспроизведения под RTT и потери.
-- **Хост (Windows)**: исправлен пропуск бинарных тегов 0x07/0x08; сглаживание
-  относительных движений (буфер + рабочий поток, тик 5 мс); ограничение интервала
-  ключевых кадров ≤4 с; ретрансляции с окном 600 мс при потерях ≥10%; проверка
-  FPS 1–120 и битрейта 1–50 Мбит/с.
-- **Android-приложение**: главное меню с последними подключениями; сканер QR-кода;
-  вкладка настроек поверх трансляции; **игровой режим** — жесты на весь экран
-  (тап, удержание, три тапа, свайп-обзор с учётом видимости курсора), виртуальный
-  джойстик (WASD), экранные кнопки с настройкой «Нажать и вести», чувствительность
-  обзора 0.2–5× (базовая в 5 раз выше оригинальной), поток с авто-буфером под
-  RTT/потери, FPS/битрейт/ограничение разрешения.
-- **Версия 1.1 — безопасность**: фиксация отпечатка сертификата (TOFU) для
-  HTTPS с самоподписанным сертификатом — первый диалог подтверждения, при
-  подмене сертификата соединение блокируется; все методы JS-моста проверены на
-  origin; отладка WebView только в debug-сборках; резервное копирование
-  приложения отключено; восстановление после падения renderer.
-- **Версия 1.1 — протокол**: признак noMove (бит 0x80) — при скрытом курсоре
-  на ПК тап/удержание/три тапа нажимают кнопку без перемещения курсора
-  (обратная совместимость: старый хост бит игнорирует, старый просмотрщик
-  ведёт себя как раньше).
-- **Версия 1.1 — устойчивость**: фоновое автообновление хоста отключено
-  (иначе апстрим затёр бы правки); `apply-pc.ps1` проверяет версию, сверяет
-  SHA-256 всех файлов и автоматически откатывается при ошибке; скрипт сборки
-  APK проверяет подпись; тесты нормализации URL и проверки входных данных.
-
-## Установка
-
-### ПК (Windows)
-
-1. Установите оригинальный TailRemote v2.3.2 или новее (релизы оригинального
-   репозитория) — скрипт применения заменяет файлы установленной программы.
-2. Запустите `pc\apply-pc.ps1` (потребует права администратора). Скрипт
-   проверит установленную версию, сделает резервную копию, остановит службу
-   `TailRemote`, заменит `TailRemote.exe` и `Web\*` в `C:\Program Files\TailRemote`
-   (сверив SHA-256 каждого файла) и перезапустит службу; при ошибке выполнит
-   автоматический откат из копии.
-3. Подробности и откат — в `pc\README.md`.
+## Install
 
 ### Android
 
-1. Скопируйте `android\TailRemote-1.1.apk` на телефон и установите его
-   (разрешив установку из неизвестных источников, если система спросит).
-   **Если уже установлена версия 1.0 — сначала удалите её**: 1.0 и 1.1
-   подписаны разными ключами (подробнее — `android\README.md`).
-2. Запустите «TailRemote», введите адрес хоста (Tailscale `https://имя-машины.ts.net:7443`
-   или LAN `https://ip-адрес:7444`) или отсканируйте QR-код из панели хоста.
-3. Для игрового режима нажмите кнопку с иконкой геймпада; его настройки —
-   долгим нажатием на эту кнопку.
+1. [Build the APK](#build) and install it. It installs over version 1.1 of the original app and keeps the saved servers. Version 1.0 was signed with a different key, so uninstall that one first.
+2. Turn on Tailscale on the phone and open TailRemote.
+3. Tap **Connect** next to a computer. You can also type an address or scan the QR code that the host shows:
+   - Tailscale: `https://machine-name.ts.net:7443`
+   - Local network: `https://ip-address:7444`
 
-## Сборка из исходников
+For game mode, tap the gamepad button. Press and hold it to open its settings.
 
-- **ПК**: см. раздел «Пересборка из исходников» в `pc/README.md`
-  (Visual Studio 2022 Build Tools, CMake ≥ 3.24, Node.js + esbuild 0.28.2, Python 3).
-- **Android**: `android\build-apk.ps1 -Version 1.1 -VersionCode 2` — нужны JDK 17
-  и Android SDK (platform 34, build-tools 34.0.0) в `%LOCALAPPDATA%\TailRemoteBuild`;
-  результат — `android\TailRemote-1.1.apk` (подпись и проверка кода версии —
-  внутри скрипта).
+### Windows host (optional)
 
-## Лицензии
+You need this only for game mode and for the FPS and bitrate settings.
 
-- Оригинальный TailRemote: **AGPL-3.0**, © LewisOrton. Исходники в `pc/src/` —
-  производная работа от него и распространяются на тех же условиях (см. `LICENSE`).
-- Android-обёртка (`android/`): используйте свободно; при распространении помните
-  об AGPL для кода просмотрщика — он не переписывается, а загружается с вашего
-  хоста по сети.
-- QR-декодер: ZXing core, Apache License 2.0.
+1. Install the official TailRemote 2.3.2 or newer. The script replaces files of the installed program.
+2. [Build `TailRemote.exe`](pc/README.md#build-from-source) and copy it to `pc\`.
+3. Run `pc\apply-pc.ps1`. It asks for administrator rights, backs up the installed files, replaces `TailRemote.exe` and `Web`, compares the SHA-256 of every file and restarts the service. If something fails, it restores the backup by itself.
+
+## Build
+
+**Android, on macOS or Linux.** You need JDK 17 or newer and the Android SDK packages `platforms;android-34` and `build-tools;34.0.0`.
+
+```bash
+cd android
+./build-apk.sh --version 1.1-sapsaldog.1 --version-code 1001
+# → android/build/TailRemote-1.1-sapsaldog.1.apk
+```
+
+**Android, on Windows:** `android\build-apk.ps1` from the original version. It has not been tested with this fork.
+
+**Windows host:** see [pc/README.md](pc/README.md#build-from-source).
+
+The APK is signed with `android/debug.keystore`. That key is public, so anybody can sign an APK with it. Use your own key for builds you give to others.
+
+## What Hamalekk's version changed
+
+Compared with the official TailRemote 2.3.2. Details are in [`android/README.md`](android/README.md) and [`pc/README.md`](pc/README.md).
+
+- **Web viewer:** fields for FPS and bitrate instead of the Mode switch (Maxxing / Data Saver), relative mouse movement, touch input, a signal that tells whether the cursor is visible, and a playback buffer that follows round-trip time and packet loss.
+- **Windows host:** smoothed relative mouse movement, a key frame at least every 4 seconds, fewer retransmissions on lossy connections, a panel that is always dark, and a sharp black-on-white QR code.
+- **Android app:** home screen with recent connections, QR scanner, settings on top of the stream, and a game mode with full-screen gestures, a virtual joystick and on-screen buttons.
+- **Security:** the fingerprint of a self-signed certificate is remembered on first use, and the connection is blocked if it changes. The JavaScript bridge checks the origin of every call.
+- **Updates:** the host no longer updates itself in the background, because an official update would overwrite the changes.
+
+## Licence
+
+- TailRemote is © LewisOrton, **AGPL-3.0**. `pc/src/` is a derivative work under the same licence, see [LICENSE](LICENSE). The app icon and the Korean texts of the viewer also come from TailRemote.
+- The Android wrapper (`android/`) may be used freely. When you distribute it, keep the AGPL terms of the viewer in mind.
+- QR decoder: ZXing core, Apache License 2.0.

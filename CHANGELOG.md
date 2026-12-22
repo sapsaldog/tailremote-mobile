@@ -1,11 +1,12 @@
-# История изменений
+# Changelog
 
-Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
-номера версий — семантические (major.minor).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Entries up to 1.1 come from the original version and are in Russian. / 1.1까지는 원본의 기록이라 러시아어입니다.
 
 ## [1.1-sapsaldog.1] — 2026-12-22
 
-Fork of 1.1 (sapsaldog/tailremote-custom). Android app only. / 1.1을 고친 포크이며 안드로이드 앱만 바뀌었습니다.
+Fork of 1.1 (sapsaldog/tailremote-custom). The changes are in the Android app; the source of the Windows host is the
+same. / 1.1을 고친 포크입니다. 안드로이드 앱이 바뀌었고 Windows 호스트의 소스는 그대로입니다.
 
 ### Added / 추가
 
@@ -16,10 +17,16 @@ Fork of 1.1 (sapsaldog/tailremote-custom). Android app only. / 1.1을 고친 포
   Connect button. / 첫 화면의 내 기기 목록과 연결 버튼.
 - `android/build-apk.sh`: the build for macOS and Linux, with the same steps as `build-apk.ps1`.
 - Tests for the device list (`android/tests/DeviceTest.java`) and for the translations (`android/tests/i18n-check.js`).
+- READMEs in English (main), Korean and Russian. / README를 영어(기본), 한국어, 러시아어로 제공.
 
 ### Changed / 변경
 
 - App icon: the official TailRemote icon (© LewisOrton, AGPL-3.0), also as a themed icon. / 공식 TailRemote 아이콘.
+
+### Removed / 삭제
+
+- The ready-made APK and EXE files (`android/TailRemote-1.0.apk`, `android/TailRemote-1.1.apk`, `pc/TailRemote.exe`).
+  Build them from source; the READMEs explain how. / 완성된 APK와 EXE 파일. 소스에서 빌드하는 방법은 README에 있습니다.
 
 ## [1.1] — 2026-12-21
 

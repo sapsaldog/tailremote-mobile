@@ -1,233 +1,152 @@
-# TailRemote для Android
+# TailRemote for Android
 
-Кастомное Android-приложение (WebView-обёртка) для удалённого доступа к ПК,
-версия **1.1**. Построено поверх официального веб-просмотрщика
-[TailRemote](https://github.com/LewisOrton/tailremote) — оригинальный репозиторий
-этой программы (© LewisOrton, **AGPL-3.0**). Приложение не переписывает код
-просмотрщика: оно загружает его с вашего хоста по сети и дополняет нативными
-функциями, сохраняя весь его функционал и дизайн.
+**English** · [한국어](README.ko.md) · [Русский](README.ru.md)
 
-Для подключения нужен хост TailRemote на ПК (Windows/macOS/Linux) — см. папку
-`pc` в этом репозитории (готовая сборка для Windows + исходники).
+An Android app for remote access to your computers. It loads the web viewer of [TailRemote](https://github.com/LewisOrton/tailremote) (© LewisOrton, **AGPL-3.0**) from your own host and adds native features to it. The viewer itself is not rewritten, so its functions and design stay the same.
 
-## Возможности
+The computer needs a TailRemote host: the official one (macOS, Windows, Linux) or the modified Windows host in [`pc/`](../pc/README.md). Game mode and the FPS and bitrate fields need the modified host.
 
-1. **Главное меню при запуске** — до трёх последних подключений (тап — подключение, ✕ — удалить),
-   поле ввода адреса и кнопка «Подключиться». При перезапуске приложения трансляция
-   автоматически НЕ открывается.
-2. **Сканер QR-кода** — кнопка рядом с полем ввода адреса (в меню и в настройках):
-   наведите камеру на QR-код с адресом сервера — он подставится в поле.
-   Превью ориентировано по датчику устройства и вписано в экран без растяжения;
-   используется основная (тыловая) камера, кнопка «Камера» переключает модули.
-   **Автофокус**: непрерывный режим (`continuous-picture` / `continuous-video`;
-   после разового `autoFocus()` камера возвращается в неё через `cancelAutoFocus()`,
-   иначе фокус «залипает»). Если непрерывный режим не поддерживается — `AUTO`
-   с периодическим перезапуском. Касание экрана наводит фокус в выбранную точку.
-   Декодирование QR идёт в фоновом потоке и не блокирует фокус и касания.
-3. **Кнопка настроек в углу экрана** — открывает полноэкранную вкладку «Настройки»
-   поверх трансляции (адрес сервера, сохранённые серверы, управление сеансом).
-   Кнопка всегда закреплена в правом верхнем углу — выбор её положения убран.
-4. **Верхняя панель просмотрщика скрыта** — её содержимое перенесено во вкладку настроек:
-   звук и кнопки мыши, а секции «Поток и изображение» и «Дисплеи и разрешение» встроены
-   прямо в меню настроек и развёрнуты по умолчанию (отдельного всплывающего окна нет,
-   свернуть/развернуть можно нажатием на заголовок секции). Кнопка «Полноэкранный режим»
-   не нужна: приложение и так запускается во весь экран.
-5. **Игровой режим** — кнопка с иконкой геймпада под кнопкой настроек в правом верхнем углу.
-   Короткое нажатие включает/выключает игровой режим,
-   долгое нажатие (≈0,5 с) в игровом режиме открывает его настройки.
-   - В игровом режиме верхняя панель, док мыши и экранная клавиатура скрыты.
-     **Весь экран — жеста-управления** (без деления на зоны):
-     - тап — клик левой кнопкой мыши в точку касания;
-     - тап и удержание (≈0,4 с) — зажатая левая кнопка мыши;
-     - удержание с перемещением пальца — если курсор виден, перетаскивание курсора
-       с зажатой ЛКМ; если курсор скрыт (игра на ПК) — обзор камеры относительным
-       движением (как при быстром свайпе), курсор не «прилипает» к пальцу;
-     - три тапа и удержание — правая кнопка мыши;
-     - три тапа и удержание с перемещением — перетаскивание с зажатой ПКМ
-       (правило видимости курсора то же, что у ЛКМ);
-     - быстрый свайп — обзор камеры: относительное движение мыши (бинарный тег 0x07
-       в протоколе хоста), камера крутится бесконечно, без упора в края экрана.
-     Все абсолютные нажатия и движения идут штатными событиями курсора (теги 0x01–0x03);
-     в веб-просмотрщик добавлен метод `input.moveTo(clientX, clientY)`.
-     **Учитывается видимость курсора на ПК** (хост каждые 200 мс опрашивает
-     `GetCursorInfo` и шлёт событие `cursor-visible`, а также сразу при открытии data channel): если курсор скрыт (например, в игре),
-     тап и удержание просто нажимают кнопку ЛКМ/ПКМ **в текущей позиции курсора** —
-     без перемещения (протокольный признак noMove: бит `0x80` в байте
-     модификаторов сообщений 0x02/0x03); когда курсор виден, тап перемещает
-     курсор в точку касания и кликает.
-     **Жесты срабатывают только при касании самого экрана**: нажатия
-     на экранные кнопки и джойстик не запускают тапы/удержания/свайпы — пальцы
-     на элементах управления учитываются отдельно, жесты реагируют только на
-     касания области видео.
-   - При перезапуске приложения игровой режим по умолчанию выключен —
-     включается вручную кнопкой-геймпадом.
-   - Переключатель «Сенсорный ввод вместо мышиных жестов» в настройках игрового режима
-     (по умолчанию выключен). Если включён — касания всего экрана передаются на ПК как
-     **настоящие сенсорные нажатия** (бинарный тег 0x08, `InjectTouchInput` на хосте,
-     мультитouch до 10 точек) — для приложений и игр с поддержкой касаний; жесты
-     тап/удержание при этом не применяются.
-   - В левом нижнем углу — виртуальный джойстик (WASD по умолчанию), на экране —
-     кнопки «ЛКМ», «Прыжок» (Пробел), «E», «R». Джойстик и экранные кнопки работают
-     поверх жестового слоя (.multitouch: палец на джойстике + палец на жесте).
-   - Настройки игрового режима: чувствительность обзора (0.2–5×) — базовая
-     чувствительность повышена в 5 раз: множитель `LOOK_SENS_SCALE = 2.5`
-     в `game-mode.js` применяется к каждому свайпу; сам ползунок и диапазон не
-     изменились, при 1× камера крутится в 5 раз быстрее базовой. Джойстик — размер
-     70–240 px, прозрачность 15–100%, переназначение клавиш направлений; экранные
-     кнопки — добавить (до 20) / удалить, подпись, клавиша или кнопка мыши (выбор из
-     списка или захват нажатия «С клавиатуры»), размер 36–130 px, прозрачность
-     15–100%, расстановка перетаскиванием по экрану («Расставить кнопки»).
-     **У каждой кнопки есть настройка «Нажать и вести»**
-     (выключена по умолчанию): если включена, палец на кнопке поворачивает камеру
-     (относительное движение мыши), не отпуская привязанную клавишу или кнопку
-     мыши — удобно для стрельбы с прицеливанием; при выключенной кнопка только
-     нажимает привязку.
-   - «Поток в игре»: минимальная задержка (буфер воспроизведения видео;
-     при нестабильной сети буфер автоматически увеличивается — 12–25 мс в
-     зависимости от RTT и потерь, на чистом локальном пути остаётся нулевым),
-     FPS (30–120), битрейт (2–50 Мбит/с), ограничение разрешения по длинной стороне
-     (оригинал / 1280 / 1600 / 1920 / 2560). При включении режима применяются
-     игровые параметры потока, при выходе восстанавливаются обычные настройки
-     (FPS, битрейт, разрешение, Data Saver) и прежний способ управления. Смена
-     ограничения разрешения переподключает поток (короткая пауза), FPS и битрейт
-     применяются на лету.
-   - Кнопка «Назад» закрывает настройки или режим расстановки кнопок. Настройки
-     игрового режима хранятся в `localStorage` (`tailremote.gameMode.v1`).
-6. **Изменения в самом TailRemote на ПК** (папка `pc`, см. `pc\README.md`):
-   в веб-просмотрщике возвращены настройки **FPS** и **Bitrate (Mbps)** (вместо Mode
-   Maxxing / Data Saver), панель ПК всегда в тёмной теме, QR-код в панели рисуется
-   чётким чёрным кодом на белом квадрате с «тихим полем». Добавлены относительное
-   движение мыши (тег 0x07), сенсорная инъекция (тег 0x08) и метод `moveTo`
-   для игрового режима. Исправлен пропуск бинарных тегов 0x07/0x08 хостом (свайп
-   и касания не доходили до обработки), добавлен сигнал видимости курсора
-   `cursor-visible` (опрос `GetCursorInfo` каждые 200 мс) для игрового режима.
-   Хост сглаживает относительные движения (тег 0x07): дельты свайпов
-   копятся в буфере и равномерно drain-ятся рабочим потоком (~35% за тик 5 мс),
-   поэтому джиттер сети не превращается в рывки камеры (ценой небольшой задержки).
-   Хост и просмотрщик лучше переносят интернет-путь с потерями:
-   сокращён интервал ключевых кадров (≤4 с), ограничены ретрансляции при высоких
-   потерях, буфер воспроизведения в игровом режиме автоматически подстраивается
-   под RTT и потери (подробнее — `pc\README.md`).
-   Применяется скриптом `pc\apply-pc.ps1`.
+## Home screen
 
-## Что внутри вкладки настроек
+- **My Devices:** the computers on your Tailscale network that run TailRemote, with status, latency and a Connect button. Computers that are switched off stay in the list with the time they were last seen, and disappear after 30 days.
+- **Recent connections:** the last three servers. Tap one to connect, tap ✕ to remove it.
+- **Server address:** type it or scan a QR code.
+- **Language:** follows the phone. Android 13 and newer can also use another language for this app only.
 
-- **Сервер** — адрес хоста (с поддержкой токена `?token=`), кнопка сканирования QR-кода,
-  кнопки «Подключиться» / «Переподключить».
-- **Сохранённые серверы** — список с быстрым подключением и удалением.
-- **Сеанс** — звук, «Кнопки мыши» (на сенсорных экранах), «Обновить хост».
-  **Кнопку «Обновить хост» в кастомной сборке нажимать не следует**: она
-  устанавливает официальное обновление апстрима и затрёт кастомные правки
-  (фоновые автообновления хост отключил — см. `pc\README.md`, раздел 8).
-- **Поток и изображение** (встроено, развёрнуто) — частота кадров, битрейт, статистика
-  поверх видео (Stats HUD), Ctrl+Alt+Del, «Дополнительно и диагностика» (кодек и показатели).
-  Подписи переведены на русский.
-  **Диапазоны FPS и битрейта:** FPS — 1–120, битрейт — 1–50 Мбит/с. В ПК-хосте
-  проверка FPS расширена до любого целого 1–120 (раньше принимались только
-  30/60/90/120, из-за чего другие значения обрывали соединение), битрейт
-  ограничивается 1–50 Мбит/с. В мобильной оболочке значения вне диапазона
-  автоматически приводятся к ближайшей границе.
-- **Дисплеи и разрешение** (встроено, развёрнуто) — список дисплеев хоста с переключением,
-  удаление/добавление виртуального дисплея. Ссылка «открыть в новой вкладке» у дисплея
-  открывается в системном браузере и не уводит приложение от трансляции.
-- **Приложение** — «Не выключать экран»; «Доверять самоподписанным сертификатам»
-  (для LAN-режима с `https://ip:7444`): при включении первое подключение к
-  серверу с самоподписанным сертификатом спросит разрешение и запомнит его
-  отпечаток SHA-256; при изменении отпечатка соединение отклоняется с кнопкой
-  повторного доверия.
-- **Статус** — состояние соединения и текущий сервер.
-- **Диагностика** — «Проверить сервер»: показывает ответ `/api/status`, наличие видеопотока,
-  версию WebView и последнюю ошибку загрузки; кнопка открытия адреса в системном браузере.
-- **О приложении** — сведения и ссылка на проект просмотрщика.
+The app never starts a stream by itself when you open it again.
 
-Переключатели в меню оформлены в едином стиле (округлый ползунок, синий в положении «вкл.»).
+## QR scanner
 
-Если страница не загрузилась, сверху появляется плашка с кодом ошибки и кнопками
-«Повторить», «В браузере» (проверить адрес в системном браузере) и «Изменить сервер».
+The scanner button is next to the address field, on the home screen and in the settings. Point the camera at a QR code with a server address, and the address is filled in.
 
-Карточка подключения с токеном/переподключением (`#connection`) остаётся на экране —
-она нужна для ввода токена, если хост его требует.
+- The preview follows the sensor orientation and fits the screen without stretching. The main rear camera is used; the Camera button switches to another one.
+- Focus is continuous (`continuous-picture` / `continuous-video`). After a single `autoFocus()` the camera returns to it through `cancelAutoFocus()`, otherwise the focus would stick. Without continuous focus, `AUTO` is restarted at intervals. Tap the picture to focus on that point.
+- Decoding runs on a background thread, so it does not block focus or touches.
 
-## Установка
+## Settings
 
-1. Скопируйте `TailRemote-1.1.apk` на телефон.
-2. Разрешите установку из неизвестных источников (если система спросит).
-3. **Если на телефоне уже установлена версия 1.0** — сначала удалите её
-   (долгое нажатие на «TailRemote» → «Удалить»): версии 1.0 и 1.1 подписаны
-   разными ключами, установка поверх возможна только после удаления. С версии
-   1.1 APK подписывается постоянным ключом `debug.keystore` (в репозитории),
-   поэтому последующие обновления 1.x ставятся поверх без удаления.
-4. Установите APK и запустите «TailRemote» — откроется главное меню.
-5. Введите адрес хоста (или отсканируйте QR-код):
-   - Tailscale: `https://имя-машины.ts.net:7443`
-   - LAN/VPN: `https://ip-адрес:7444` (самоподписанный сертификат
-     принимается только после подтверждения отпечатка — см. ниже)
-   - с токеном: `https://host:7444/?token=ваш-токен`
-6. Для смены сервера во время сеанса — кнопка настроек в углу или «Изменить сервер»
-   в плашке ошибки. Сканер QR попросит разрешение на камеру (один раз).
+The button in the top right corner opens the settings on top of the stream. The viewer's own toolbar is hidden, because its contents are here. There is no full-screen button: the app always runs full screen.
 
-**Безопасность HTTPS (с версии 1.1):** приложение использует схему «доверие при
-первом использовании» (TOFU) с фиксацией отпечатка: при первом подключении к
-серверу с самоподписанным сертификатом показывается диалог с отпечатком SHA-256
-— подтвердите его, сверив с отпечатком на экране хоста (панель TailRemote →
-вкладка LAN / VPN). Отпечаток запоминается; если он изменится при последующих
-подключениях (сертификат подменён), соединение **блокируется** с предупреждением
-и кнопкой повторного доверия (используйте её, только если сами перевыпускали
-сертификат). Поведение включается/выключается переключателем «Доверять
-самоподписанным сертификатам» в настройках приложения (по умолчанию включён).
+- **Server:** address (with an optional `?token=`), QR scanner, Connect and Reconnect.
+- **Saved servers:** connect or remove.
+- **Session:** sound, mouse buttons (on touch screens), Update host. **Do not use Update host with the modified Windows host:** it installs the official update and overwrites the changes (see section 8 in [`pc/README.md`](../pc/README.md)).
+- **Stream & quality:** the viewer's own panel. With the modified host: FPS 1–120 and bitrate 1–50 Mbps; values outside these limits are set to the nearest one. Also statistics on top of the video, Ctrl+Alt+Del, codec and diagnostics.
+- **Display & resolution:** the displays of the host, virtual displays. The link that opens a display in a new tab uses the system browser, so the app stays on the stream.
+- **App:** Keep screen on; Trust self-signed certificates (see [HTTPS security](#https-security)).
+- **Status** and **Diagnostics:** connection state, the answer of `/api/status`, video stream, WebView version and the last loading error.
+- **About:** version, source code and licences.
 
-## Сборка из исходников
+If a page does not load, a bar at the top shows the error code and the buttons Retry, Browser and Change server. The connection card stays visible, because it is where you enter an access token if the host asks for one.
 
-Требуется только `%LOCALAPPDATA%\TailRemoteBuild` (JDK 17 + Android SDK platform 34 и build-tools 34.0.0):
+## Game mode
 
-```powershell
-# обычная сборка (версия 1.0 по умолчанию):
-powershell -ExecutionPolicy Bypass -File android\build-apk.ps1
+Needs the modified Windows host. The gamepad button under the settings button turns game mode on and off. Press and hold it (about 0.5 s) while game mode is on to open its settings. Game mode is always off when the app starts.
 
-# релизная версия:
-powershell -ExecutionPolicy Bypass -File android\build-apk.ps1 -Version 1.1 -VersionCode 2
+### Gestures
+
+The toolbar, the mouse dock and the on-screen keyboard are hidden, and the whole screen takes gestures:
+
+| Gesture | What it does |
+|---|---|
+| Tap | Left click at that point |
+| Touch and hold (about 0.4 s) | Holds the left button down |
+| Hold and move | Drags with the left button. If the cursor is hidden (in a game), turns the camera instead |
+| Three taps, holding the last one | Holds the right button down |
+| The same, then move | Drags with the right button, with the same rule for a hidden cursor |
+| Quick swipe | Turns the camera with relative mouse movement (binary tag 0x07), without stopping at the screen edges |
+
+- **Hidden cursor:** the host checks `GetCursorInfo` every 200 ms and sends `cursor-visible`, also when the data channel opens. While the cursor is hidden, a tap or a hold presses the button at the current mouse position without moving the cursor (`noMove`: bit `0x80` in the modifier byte of messages 0x02 and 0x03). While it is visible, a tap moves the cursor to that point and clicks.
+- Only touches on the video count as gestures. Fingers on the joystick and the buttons are tracked separately, so you can use both at once.
+- **Touch input instead of mouse gestures** (off by default) sends your touches to the PC as real touch input (binary tag 0x08, `InjectTouchInput`, up to 10 fingers), for apps and games that support touch. The gestures above are off then.
+
+### Joystick and buttons
+
+A virtual joystick is in the bottom left corner (WASD by default). The default buttons are Left click, Jump (Space), E and R.
+
+### Game mode settings
+
+- **Look sensitivity:** 0.2–5×. Every swipe is also multiplied by `LOOK_SENS_SCALE = 2.5` in `game-mode.js`, five times the value of the first version.
+- **Joystick:** size 70–240 px, opacity 15–100%, and the key for each direction.
+- **On-screen buttons:** up to 20. Each has a label, a key or mouse button (from the list or with From keyboard), a size of 36–130 px and an opacity of 15–100%. Arrange on screen lets you drag them into place.
+- **Hold & drag** (per button, off by default): while you hold the button, your finger also turns the camera. Useful for aiming while you shoot.
+- **Stream in game mode:**
+  - Lowest latency: the playback buffer stays at zero on a clean local connection and grows to 12–25 ms when round-trip time or packet loss go up.
+  - FPS 30–120, bitrate 2–50 Mbps, resolution limit on the long side (original, 1280, 1600, 1920, 2560). FPS and bitrate change at once; a new resolution limit reconnects the stream.
+  - When you leave game mode, your normal stream settings and controls come back.
+
+The Back button closes the settings or the arrange mode. The settings are stored in `localStorage` (`tailremote.gameMode.v1`).
+
+## Install
+
+There is no ready-made APK in this repository. [Build it](#build-from-source) and copy it to the phone.
+
+1. Allow installation from unknown sources if the system asks.
+2. Version 1.0 was signed with a different key: uninstall it first. Builds signed with `debug.keystore`, including the original 1.1, are updated in place.
+3. Open TailRemote and connect:
+   - from My Devices,
+   - Tailscale: `https://machine-name.ts.net:7443`
+   - local network or VPN: `https://ip-address:7444`
+   - with a token: `https://host:7444/?token=your-token`
+
+To change the server during a session, use the settings button or Change server in the error bar. The QR scanner asks once for the camera permission.
+
+## HTTPS security
+
+The app trusts a self-signed certificate on first use. When you first connect to such a server, it shows the SHA-256 fingerprint. Compare it with the one on the host (TailRemote panel → LAN / VPN tab) and confirm. The app remembers the fingerprint. If it changes later, the connection is **blocked**, with a warning and a button to trust it again. Use that button only if you replaced the certificate yourself.
+
+You can turn this off with Trust self-signed certificates in the settings (on by default).
+
+## Build from source
+
+You need a JDK (17 or newer) and the Android SDK packages `platforms;android-34` and `build-tools;34.0.0`. Gradle and Android Studio are not needed.
+
+**macOS or Linux:**
+
+```bash
+./build-apk.sh --version 1.1-sapsaldog.1 --version-code 1001
+# → build/TailRemote-1.1-sapsaldog.1.apk
 ```
 
-Параметры `-Version` (versionName + имя файла результата) и `-VersionCode`
-(integer, должен расти с каждым релизом) записываются в манифест сборки.
-Результат — `android\TailRemote-<Version>.apk`.
+`./build-apk.sh --help` lists the options, including `--debuggable` and signing with your own key.
 
-Подпись: постоянный ключ `android/debug.keystore` (в репозитории; стандартный
-debug-алиас `androiddebugkey`, пароль `android` — это не секрет продакшена,
-ключ только для side-loaded сборок). Все сборки с этим ключом совместимы для
-обновления поверх. После подписи скрипт выполняет `apksigner verify --verbose
---print-certs` и падает при непройденной проверке; внутри сборки также выполняется
-тест `UrlNormalizeTest` (нормализация URL) — при провале сборка останавливается.
+**Windows** (script of the original version, not tested with this fork; needs the tools in `%LOCALAPPDATA%\TailRemoteBuild`):
 
-Обфускация (R8/ProGuard) сознательно не добавлена: d8 в этом пайплоне только
-компилирует dex, а R8-сжатие с `@JavascriptInterface`-мостом и ZXing требует
-отдельных keep-правил и отдельной проверки; для side-loaded APK из публичного
-репозитория выигрыш отсутствует (исходники и так открыты, JS-мост работает по
-именам методов).
+```powershell
+powershell -ExecutionPolicy Bypass -File android\build-apk.ps1 -Version 1.1-sapsaldog.1 -VersionCode 1001
+```
 
-## Структура
+- The version code must grow with every release.
+- **Signing key:** `debug.keystore` in this folder (alias `androiddebugkey`, password `android`). It is public and meant only for sideloaded builds. Everything signed with it can be updated in place.
+- The scripts verify the signature and run the tests first. A failing test stops the build.
+- R8/ProGuard is left out on purpose. It would need its own rules for the `@JavascriptInterface` bridge and ZXing, and there is nothing to hide in an open repository.
+
+## Files
 
 ```
 android/
 ├── AndroidManifest.xml
-├── build-apk.ps1                  # сборка без Gradle
-├── assets/settings-tab.js         # инжектируемая вкладка настроек (кнопка в углу)
-├── assets/game-mode.js            # игровой режим: кнопка-геймпад, жесты, джойстик, экранные кнопки, настройки
-├── libs/zxing-core.jar            # декодер QR-кодов (ZXing 3.5.3)
-├── tests/                         # тесты (UrlNormalizeTest + стаб android/net/Uri.java)
-├── debug.keystore                 # постоянный ключ подписи (в репозитории)
-├── res/                           # иконка, тема, экраны меню и сканера
+├── build-apk.sh                   # build on macOS and Linux
+├── build-apk.ps1                  # build on Windows
+├── debug.keystore                 # public signing key
+├── assets/
+│   ├── i18n.js                    # texts of the injected scripts: English, Korean, Russian
+│   ├── viewer-ko.json             # Korean texts of the TailRemote viewer
+│   ├── settings-tab.js            # settings on top of the stream
+│   └── game-mode.js               # game mode: gestures, joystick, buttons
+├── libs/zxing-core.jar            # QR decoder (ZXing 3.5.3)
+├── res/                           # icon, layouts, texts (values, values-ko, values-ru)
+├── tests/                         # tests that run without Android
 └── src/com/tailremote/app/
-    ├── HomeActivity.java          # главное меню: последние подключения, ввод адреса
-    ├── MainActivity.java          # WebView, SSL, загрузки, immersive, сканер
-    ├── ScanActivity.java          # превью камеры + ZXing-декодирование
-    └── WebAppBridge.java          # мост Java <-> JS
+    ├── HomeActivity.java          # home screen
+    ├── DeviceFinder.java          # finds the computers for My Devices
+    ├── Device.java                # one computer, rules for the list
+    ├── MainActivity.java          # WebView, certificates, downloads, full screen
+    ├── ScanActivity.java          # camera preview and QR decoding
+    └── WebAppBridge.java          # bridge between Java and JavaScript
 ```
 
-## Лицензии
+## Licence
 
-- Веб-просмотрщик TailRemote: © LewisOrton, **AGPL-3.0** (оригинальный репозиторий:
-  <https://github.com/LewisOrton/tailremote>).
-- QR-декодер: ZXing core, Apache License 2.0.
-- Обёртка в этом проекте: используйте свободно, но при распространении помните об AGPL
-  для кода просмотрщика (он не переписывается, а загружается с вашего хоста по сети).
+- TailRemote web viewer, its Korean texts and the app icon: © LewisOrton, **AGPL-3.0**, <https://github.com/LewisOrton/tailremote>.
+- QR decoder: ZXing core, Apache License 2.0.
+- The wrapper in this folder may be used freely. When you distribute it, keep the AGPL terms of the viewer in mind.

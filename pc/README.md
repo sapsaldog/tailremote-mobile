@@ -1,250 +1,129 @@
-# TailRemote для ПК — кастомная сборка, версия 1.1
+# TailRemote for Windows, modified host
 
-Собрано из исходников оригинального проекта TailRemote
-[**v2.3.2**](https://github.com/LewisOrton/tailremote) (© LewisOrton, AGPL-3.0)
-с изменениями (веб-просмотрщик, проверка FPS/битрейта в хосте, нативная панель
-Windows). Исходники с применёнными изменениями — в папке `src/`. Внутренняя
-версия exe оставлена `2.3.2`; фоновая проверка обновлений в кастомной сборке
-полностью отключена (раздел 8), поэтому апстрим не перезапишет кастомные правки.
+**English** · [한국어](README.ko.md) · [Русский](README.ru.md)
 
-## Что изменено
+The Windows host of [TailRemote **2.3.2**](https://github.com/LewisOrton/tailremote) (© LewisOrton, AGPL-3.0) with changes to the web viewer, the host and the Windows panel. The changed source is in `src/`, and the program still reports version `2.3.2`. It comes from [Hamalekk's version 1.1](https://github.com/Hamalekk/tailremote-custom); this fork did not change it.
 
-### 1. Настройки FPS и битрейта в веб-просмотрщике
-В панели «Поток» (кнопка качества на верхней панели просмотрщика) вместо
-переключателя Mode (Maxxing / Data Saver) снова два поля:
+There is no ready-made `TailRemote.exe` in this repository. [Build it](#build-from-source), then [install it](#install) over the official TailRemote.
 
-- **FPS** — целое число 1–120;
-- **Bitrate (Mbps)** — целое число 1–50; пустое поле = автоматический лимит.
+## What is changed
 
-Значения применяются сразу (`POST /api/sessions/<id>/stream` с
-`{fps, updateBitrate: true, maxBitrateMbps}`), сохраняются в `localStorage`
-(`fps`, `fpsManual`, `maxBitrateMbps`) и показываются на кнопке качества
-(`60 fps, 25 Mbps`). В ПК-хосте (`windows/host/HostSessionRoutes.cpp`) проверка
-`parseFrameRate` принимает любое целое значение **1–120** (раньше — только
-`30/60/90/120`, из-за чего остальные значения обрывали соединение), а
-`parseBitrateLimit` ограничивает битрейт диапазоном **1–50 Mbps**. Режим Data Saver
-(30 fps / 3 Mbps) остался доступен из подсказки при слабой сети («Enable Data Saver»).
-В панели «Поток» остались Stats HUD, Ctrl+Alt+Del и «Дополнительно» (кодек, HDR,
-показатели).
+### 1. FPS and bitrate in the web viewer
 
-Изменённые файлы исходников: `web/app.js`, `web/panels.js`, `web/session.js`,
-`web/style.css`, `web/input.js`, `web/codec.js`, `windows/host/HostSessionRoutes.cpp`.
-Веб-бандл собран скриптом `scripts/minify-web.py` (esbuild 0.28.2) — результат в
-`pc/Web/`.
+The Stream panel (the quality button in the viewer's toolbar) has two fields again instead of the Mode switch (Maxxing / Data Saver):
 
-### 2. Тёмная тема панели всегда
-`windows/panel/PanelRender.cpp` (`initThemeColors`): тёмная палитра и тёмный
-заголовок окна (DWM) теперь используются всегда, независимо от параметра
-Windows «Режим приложений: светлый/тёмный». Режим высокой контрастности Windows
-по-прежнему учитывается.
+- **FPS:** a whole number from 1 to 120.
+- **Bitrate (Mbps):** a whole number from 1 to 50. Empty means an automatic limit.
 
-### 3. Чёткий QR-код на белом квадрате
-`windows/panel/PanelDraw.cpp`: QR-код (вкладка Tailscale и QR на вкладке
-LAN / VPN) рисуется:
+New values apply at once (`POST /api/sessions/<id>/stream` with `{fps, updateBitrate: true, maxBitrateMbps}`), are stored in `localStorage` (`fps`, `fpsManual`, `maxBitrateMbps`) and are shown on the quality button (`60 fps, 25 Mbps`).
 
-- на сплошном белом квадрате во всю область кода (в тёмной теме — обязательно);
-- классическими чёрными модулями без скруглений, стилизации finder-паттернов
-  и сглаживания (ALIASED), с выравниванием границ по целым пикселям;
-- с «тихим полем» 4 модуля со всех сторон.
+In the host (`windows/host/HostSessionRoutes.cpp`), `parseFrameRate` accepts every whole number from **1 to 120**. Before, only 30, 60, 90 and 120 worked, and any other value ended the connection. `parseBitrateLimit` limits the bitrate to **1–50 Mbps**. Data Saver (30 fps, 3 Mbps) is still offered when the network is weak (Enable Data Saver). Stats HUD, Ctrl+Alt+Del and the advanced settings (codec, HDR, statistics) are still in the Stream panel.
 
-`windows/panel/PanelLayout.cpp`: размер области QR увеличен с 88×88 до 112×112
-(карточка Tailscale 120 px, карточка LAN/VPN 182/224 px — QR помещается с
-отступами 4–8 px).
+Changed files: `web/app.js`, `web/panels.js`, `web/session.js`, `web/style.css`, `web/input.js`, `web/codec.js`, `windows/host/HostSessionRoutes.cpp`. The web bundle in `pc/Web/` is made with `scripts/minify-web.py` (esbuild 0.28.2).
 
-### 4. Низкая задержка и оптимизация трафика (для игрового режима Android-приложения)
-В веб-просмотрщике добавлен интерфейс `window.__trViewer` (доступ к `prefs`, `input`,
-`panels`, `session` и т. д.) и хуки, которые использует игровой режим:
+### 2. The panel is always dark
 
-- **Буфер воспроизведения видео**: при установленном `window.__trLowLatency` контроллер
-  `web/codec.js` (`createJitterBufferController`) выставляет минимальную задержку
-  (`playoutDelayHint` / `jitterBufferTarget`). Ступенчатый буфер:
-  на чистом низком пути 0 мс; RTT ≥ 80 мс → 12 мс, ≥ 150 мс → 25 мс; потери ≥ 1%
-  за интервал опроса → не менее 20 мс (гасят перестановку и джиттер пакетов на
-  интернет-пути). Замеры каждые 5 с после короткой разгонки (400/900 мс). Событие
-  `tr-low-latency` на `window` заставляет пересчитать буфер немедленно. В обычном
-  режиме логика прежняя (30–50 мс по RTT).
-- **Ограничение разрешения**: в оффер сеанса добавлен параметр
-  `prefs.resolutionCap` (длина большей стороны кадра, px; 0 — без ограничения).
-  Хост (`Session.cpp`, `HostSessionRoutes.cpp`) уже поддерживает `maxWidth/maxHeight`,
-  поэтому уменьшение разрешения снижает и нагрузку на кодер, и битрейт/трафик.
-  Изменение параметра переподключает сеанс.
-- **Живое управление потоком**: `panels.updateLiveStream({fps, updateBitrate:true,
-  maxBitrateMbps})` применяет FPS/битрейт через `POST /api/sessions/<id>/stream`
-  без переподключения.
-- **Удержание клавиш**: `input.keyDown(code)` / `input.keyUp(code)` позволяют
-  эмулировать удержание клавиш (WASD на джойстике, привязки экранных кнопок),
-  в том числе в сочетании с `mouseButtonDown/Up`, `dragTrackpad` и обычными
-  сенсорными свайпами/тапами в режиме прямого касания (`prefs.touch = 'direct'`).
-- **Жесты игрового режима**: `input.moveTo(clientX, clientY)` —
-  абсолютное перемещение курсора в точку экрана (тап = клик, удержание = зажатая
-  кнопка, движение пальца после удержания перетаскивает курсор; три тапа +
-  удержание = ПКМ). Относительное движение для обзора — `input.dragRelative(dx, dy)`
-  (бинарный тег 0x07), сквозная передача касаний — `input.sendTouch` (тег 0x08).
-  Тап/удержание учитывают видимость курсора: при скрытом курсоре
-  `game-mode.js` передаёт признак noMove (бит `0x80` в байте модификаторов
-  сообщений 0x02/0x03 либо поле `"noMove"` в JSON) — хост нажимает кнопку,
-  не перемещая курсор (подробнее — раздел 5).
+`windows/panel/PanelRender.cpp` (`initThemeColors`) always uses the dark palette and a dark title bar, whatever the light or dark app mode of Windows is. The high contrast mode of Windows still applies.
 
-Игровой режим по умолчанию использует 60 FPS, 8 Мбит/с и ограничение
-1280 px по длинной стороне; при выходе из него обычные настройки потока
-восстанавливаются. Все параметры меняются в настройках игрового режима на телефоне.
+### 3. Sharp QR code on a white square
 
-### 5. Исправления хоста для игрового режима
+`windows/panel/PanelDraw.cpp` draws the QR codes of the Tailscale and LAN / VPN tabs
 
-- **Пропуск бинарных тегов 0x07/0x08** (`windows/host/rtc/Session.cpp`,
-  `onDataChannelMessageCb`): приёмник бинарных сообщений отсекал всё выше тега
-  0x06, поэтому относительное движение мыши (0x07) и сенсорная инъекция (0x08)
-  отбрасывались — свайп-обзор и прямой тач не работали. Граница исправлена на
-  `<= 0x08`; после пересборки свайп в игровом режиме поворачивает камеру.
-- **Сигнал видимости курсора** (`windows/host/rtc/RtcMedia.cpp` + `Session.cpp`):
-  `VideoPipeline` в цикле захвата каждые 200 мс опрашивает `GetCursorInfo`
-  (`CURSOR_SHOWING`) и при изменении шлёт в data channel сообщение
-  `{"type":"cursor-visible","visible":bool}`. Веб-просмотрщик (`web/session.js`)
-  хранит состояние и предоставляет метод `session.isCursorVisible()`; игровой режим
-  использует это, чтобы при скрытом курсоре (игра на ПК) тап/удержание нажимали
-  кнопку без перемещения курсора в точку касания. Событие отправляется при
-  каждом изменении. Session дополнительно запоминает последнее состояние
-  (`cursorVisible_`/`cursorVisibleKnown_`) и при открытии data channel сразу
-  отправляет его просмотрщику — иначе до первого изменения видимости курсор
-  оставался бы «невидимкой» для клиента. Веб-просмотрщик сбрасывает
-  `remoteCursorVisible` в true при connect()/stopSession().
-- **Бит «noMove» в нажатиях кнопок мыши** (`windows/host/rtc/Input.cpp`,
-  `web/input-sender.js`, `web/input.js`, `android/assets/game-mode.js`): в байте
-  модификаторов сообщений 0x02/0x03 (mouse down/up) старший бит `0x80` означает
-  «не перемещать курсор» — хост выполняет только нажатие/отпускание кнопки,
-  пропуская абсолютное перемещение мыши из того же сообщения. В JSON-варианте
-  (`{"type":"pointer","action":"down",...}`) то же самое — поле `"noMove": true`.
-  Игровой режим Android использует это для тапа/удержания и экранных кнопок мыши
-  при скрытом курсоре: нажатие идёт в текущих координатах мыши, курсор не прыгает
-  в точку касания. Бит не является обязательным: старые просмотрщики его не
-  отправляют, старый хост его игнорирует (модификаторы маскируются `0x7f`);
-  обратная совместимость в обе стороны.
-- **Сериализация SendInput и ленивая touch-инъекция** (`windows/host/rtc/Input.cpp`):
-  общий `sendMutex_` не допускает одновременного вызова `SendInput` из потока
-  приёма сообщений и из фонового потока сглаженного drain-а обзора (порядок
-  захвата: `mutex_` → `sendMutex_`, `relMutex_` отпускается до отправки).
-  `InitializeTouchInjection(10, TOUCH_FEEDBACK_INDIRECT)` вызывается один раз на
-  экземпляр (ленивый флаг `touchInjected_`) — раньше инициализация повторялась
-  на каждое касание.
+- on a solid white square,
+- with plain black modules: no rounding, no styled corners, no smoothing, edges on whole pixels,
+- with a quiet zone of 4 modules on every side.
 
-### 6. Плавное сглаживание обзора на хосте
+`windows/panel/PanelLayout.cpp`: the QR area grew from 88×88 to 112×112.
 
-`windows/host/rtc/Input.cpp` / `Input.h`: обработчик тега 0x07 (относительное
-движение мыши для обзора в игровом режиме) больше не применяет `SendInput`
-сразу: дельты копятся в буфер (`relPendX_`/`relPendY_`, ограничение ±600 px),
-а рабочий поток `relWorker()` (тик 5 мс) равномерно drain-ит их — за тик
-применяется ~35% накопленного (`relSmoothStep`, экспоненциальное сглаживание),
-остаток <1 px сбрасывается. Всплески из-за джиттера сети (несколько сообщений
-приходят пачкой) распределяются в ровный поток движений — камера крутится
-плавнее, ценой небольшой добавочной задержки. Честно о цене сглаживания: оно
-экспоненциальное (за тик 5 мс применяется ~35% накопленного), поэтому «хвост»
-движения догоняет с постоянной времени ~10–15 мс; остаток <1 px отбрасывается,
-чтобы поток не busy-loop'ился на дробном остатке, — микродвижения меньше
-пикселя могут теряться. Буфер ограничен ±600 px: при очень длинном затыке
-лишнее сбрасывается, чтобы обзор не «догонял» секундами.
+### 4. Low latency and less traffic for game mode
 
-### 7. Устойчивость к интернет-пути с потерями
+The web viewer has a `window.__trViewer` interface (`prefs`, `input`, `panels`, `session` and more), which the game mode of the Android app uses:
 
-Симптом: пинг 100–300 мс и потери до 50% при подключении через интернет
-(не LAN). Три изменения:
+- **Playback buffer:** while `window.__trLowLatency` is set, `createJitterBufferController` in `web/codec.js` keeps the delay as low as the connection allows (`playoutDelayHint` / `jitterBufferTarget`): 0 ms on a clean connection, 12 ms from a round-trip time (RTT) of 80 ms, 25 ms from 150 ms, and at least 20 ms when 1% or more of the packets are lost. It measures every 5 s after a short start phase (400/900 ms). The `tr-low-latency` event on `window` makes it recalculate at once. Outside game mode the logic is unchanged (30–50 ms, depending on RTT).
+- **Resolution limit:** `prefs.resolutionCap` is the length of the longer side in pixels, 0 for no limit. It goes into the session offer. The host already supported `maxWidth` and `maxHeight`, so a lower limit reduces both encoder load and traffic. Changing it reconnects the session.
+- **Changing the stream while it runs:** `panels.updateLiveStream({fps, updateBitrate: true, maxBitrateMbps})` applies FPS and bitrate without reconnecting.
+- **Holding keys:** `input.keyDown(code)` and `input.keyUp(code)` hold keys down (joystick, on-screen buttons), also together with `mouseButtonDown/Up`, `dragTrackpad` and normal touches in direct touch mode (`prefs.touch = 'direct'`).
+- **Gestures:** `input.moveTo(clientX, clientY)` moves the cursor to a point on the screen, `input.dragRelative(dx, dy)` turns the camera (binary tag 0x07), and `input.sendTouch` passes touches through (tag 0x08). If the cursor is hidden, `game-mode.js` sets the `noMove` flag, so that the host presses the button without moving the cursor (section 5).
 
-- **Ограничение GOP** (`windows/host/media/Encoder.cpp`): интервал ключевых
-  кадров HEVC ограничен `min(7200, max(30, fps·4))` — при 60 fps это 4 с вместо
-  прежних 120 с. После потерь картинка восстанавливается новым IDR за секунды,
-  а не «висит» в ожидании планового ключа минуту-две.
-- **Ретрансляции при потерях** (`tailrtc/src/tailrtc_media.c`): при доле потерь
-  ≥10% за интервал (`heavy_loss`) окно NAK сжимается — `rtx_max_age_ms = 600`
-  вместо 2000, размер burst-ов и число ретранслируемых пакетов урезаются вдвое.
-  Пакет, доехавший позже плейаута, всё равно бесполезен, а ретрансляции делят
-  токены пейсера и забивают канал — меньше ретрансляций, меньше очереди и
-  «залипших» кадров.
-- **Ступенчатый буфер воспроизведения** (`web/codec.js`): см. раздел 4 — буфер
-  игрового режима теперь зависит от RTT и потерь, а не фиксирован.
+Game mode starts with 60 FPS, 8 Mbps and a limit of 1280 px on the longer side. You can change this in the game mode settings on the phone. When you leave game mode, your normal stream settings come back.
 
-Диагностика пути: Stats HUD показывает, идёт ли соединение напрямую или через
-relay (`relay:...`). Через интернет это главный фактор задержки: relay-путь
-(например, DERP-сервер в Амстердаме ~30 мс) даёт 100–300 мс сам по себе;
-прямое WebRTC-соединение по Tailscale должно давать единицы-десятки мс.
+### 5. Host fixes for game mode
 
-### 8. Автообновление отключено
+- **Binary tags 0x07 and 0x08 get through** (`windows/host/rtc/Session.cpp`, `onDataChannelMessageCb`): the host dropped every message above tag 0x06, so relative mouse movement and touch input did not work. The limit is now `<= 0x08`.
+- **Cursor visibility** (`windows/host/rtc/RtcMedia.cpp`, `Session.cpp`): the capture loop checks `GetCursorInfo` every 200 ms and sends `{"type":"cursor-visible","visible":bool}` over the data channel when it changes, and once when the channel opens. The viewer keeps the state (`session.isCursorVisible()`) and sets it back to visible when a session starts or stops.
+- **`noMove` for mouse buttons** (`windows/host/rtc/Input.cpp`, `web/input-sender.js`, `web/input.js`, `android/assets/game-mode.js`): the top bit `0x80` of the modifier byte in messages 0x02 and 0x03 (mouse down and up) means "do not move the cursor". In JSON messages it is `"noMove": true`. The bit is optional in both directions: old viewers do not send it, and old hosts ignore it.
+- **One `SendInput` at a time, touch input prepared once** (`windows/host/rtc/Input.cpp`): `sendMutex_` keeps the message thread and the smoothing thread from calling `SendInput` at the same moment (lock order `mutex_` → `sendMutex_`; `relMutex_` is released before sending). `InitializeTouchInjection(10, TOUCH_FEEDBACK_INDIRECT)` runs once per instance instead of on every touch.
 
-Оригинальный хост каждые ~30 минут фоново проверяет
-`https://updates.tailremote.com/latest.json` и может предложить установку
-официальной сборки. Для кастомной версии это опасно: обновление затёрло бы все
-изменения этого репозитория. В кастомной сборке все фоновые проверки отключены
-(`windows/host/Host.cpp` — три места вызова `checkIfStale`/`checkAsync`):
-ни фоновых запросов, ни уведомлений «доступно обновление» хост больше не
-инициирует.
+### 6. Smooth camera movement
 
-Ручные маршруты API обновления (`POST /api/updates/check`, `POST /api/updates/install`,
-кнопка «Обновить хост» в настройках просмотрщика) оставлены для совместимости,
-но **нажимать их не следует**: установка официального апдейта заменит кастомный
-`TailRemote.exe` и `Web`. Обновление кастомной сборки выполняется только
-пересборкой/повторным применением из этого репозитория (`apply-pc.ps1`).
+`windows/host/rtc/Input.cpp`, `Input.h`: relative mouse movement (tag 0x07) is no longer sent to Windows at once. It is collected in a buffer (`relPendX_` / `relPendY_`, at most ±600 px), and the `relWorker()` thread applies about 35% of it every 5 ms (`relSmoothStep`). When the network delivers several messages at once, the camera still turns evenly.
 
-## Применение на ПК
+The price is a small delay: the end of a movement catches up with a time constant of about 10–15 ms. A remainder below one pixel is dropped, so very small movements can get lost. After a long network stall, everything above the buffer limit is dropped too, so the camera does not keep turning for seconds.
 
-Файлы сборки: `TailRemote.exe`, папка `Web`, скрипт `apply-pc.ps1`.
+### 7. Connections with packet loss
+
+For connections over the internet with a ping of 100–300 ms and up to 50% loss:
+
+- **Key frames more often** (`windows/host/media/Encoder.cpp`): the interval for HEVC is `min(7200, max(30, fps·4))` frames, which is 4 s at 60 fps instead of 120 s. After a loss, the picture recovers within seconds.
+- **Fewer retransmissions** (`tailrtc/src/tailrtc_media.c`): from 10% loss (`heavy_loss`), packets older than 600 ms are not sent again (2000 ms before), and bursts and the number of retransmitted packets are halved. A packet that arrives after its frame was due is useless and only fills the connection.
+- **Playback buffer that follows RTT and loss** (`web/codec.js`): see section 4.
+
+The Stats HUD shows whether the connection is direct or goes through a relay (`relay:...`). Over the internet this matters most: a relay alone can add 100–300 ms, while a direct WebRTC connection over Tailscale should take between a few and a few dozen milliseconds.
+
+### 8. No automatic updates
+
+The official host checks `https://updates.tailremote.com/latest.json` in the background about every 30 minutes and can offer to install the official version. That would overwrite all changes, so the three background checks in `windows/host/Host.cpp` are off.
+
+The manual update still exists (`POST /api/updates/check`, `POST /api/updates/install`, and the Update host button in the viewer's settings). **Do not use it:** it replaces the modified `TailRemote.exe` and `Web` with the official version. To update, build and install again from this repository.
+
+## Install
+
+You need the official TailRemote 2.3.2 or newer on the PC, because the script replaces files of the installed program.
+
+1. [Build `TailRemote.exe`](#build-from-source) and copy it to `pc\`, next to `Web` and `apply-pc.ps1`. The script stops with an error if the file is missing.
+2. Run the script:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File pc\apply-pc.ps1
 ```
 
-Скрипт запросит права администратора и:
+It asks for administrator rights and then
 
-1. проверит установленную версию `TailRemote.exe` (должна быть ≥ 2.3.2 —
-   кастомная сборка накладывается на неё; при меньшей версии применение
-   отклоняется, обход — ключ `-Force`);
-2. сохранит резервную копию текущих `TailRemote.exe` и `Web` в
-   `C:\ProgramData\TailRemote\backup-ГГГГММДД-ЧЧММСС\`;
-3. остановит службу `TailRemote` и все процессы `TailRemote.exe`;
-4. скопирует новые `TailRemote.exe` и `Web\*` в `C:\Program Files\TailRemote`
-   (SHA-256 сверяется для exe и **каждого** файла `Web`);
-5. запустит службу и приложение в сеансе пользователя (без прав администратора;
-   учётная запись захватывается до elevation, ключ `-RunAsUser` переопределяет).
+1. checks the installed version (`-Force` skips this check),
+2. backs up the installed `TailRemote.exe` and `Web` to `C:\ProgramData\TailRemote\backup-YYYYMMDD-HHMMSS\`,
+3. stops the `TailRemote` service and all `TailRemote.exe` processes,
+4. copies the new files to `C:\Program Files\TailRemote` and compares the SHA-256 of `TailRemote.exe` and of **every** file in `Web`,
+5. starts the service, and the app in your user session without administrator rights.
 
-При любой ошибке после создания резервной копии скрипт **автоматически откатывает**
-`TailRemote.exe` и `Web` из копии и перезапускает службу. Код возврата elevated-части
-прокидывается наружу (успех — 0).
+If something fails after the backup, the script **restores the old files by itself** and starts the service again. The exit code is 0 on success.
 
-Параметры: `-SourceDir`, `-InstallDir`, `-BackupRoot`, `-RunAsUser`, `-Force`.
+Options: `-SourceDir` (a folder with `TailRemote.exe` and `Web`), `-InstallDir`, `-BackupRoot`, `-RunAsUser`, `-Force`. Log: `C:\ProgramData\TailRemote\apply-pc.log`. The messages of the script are in Russian.
 
-Лог: `C:\ProgramData\TailRemote\apply-pc.log`.
+If the panel does not open, click the TailRemote icon in the notification area or start TailRemote from the Start menu. Now the panel is dark, the QR code is black on white, and the quality button of the viewer shows the FPS and Bitrate fields.
 
-Если окно панели не открылось — щёлкните значок TailRemote в трее (или запустите
-TailRemote из меню «Пуск»). После применения:
+### Go back to the official version
 
-- панель должна быть тёмной;
-- QR-код — чёрным на белом квадрате, легко сканируется с телефона;
-- в просмотрщике (в браузере или Android-приложении) кнопка качества открывает
-  поля FPS / Bitrate.
+Stop the service and the app, copy the files from the backup folder to `C:\Program Files\TailRemote`, and start both again.
 
-### Откат
+## Build from source
 
-Ручной откат: скопируйте файлы из последней резервной копии обратно в
-`C:\Program Files\TailRemote` (предварительно остановив службу и процессы) и
-перезапустите службу/приложение. Автоматический откат из копии выполняется
-сам при ошибке скрипта (см. выше).
-
-## Пересборка из исходников
-
-Исходники — в `src/` (оригинальный TailRemote v2.3.2 с применёнными изменениями).
-Требуются Visual Studio 2022 Build Tools (C++ x64 + Windows SDK), CMake ≥ 3.24, Node.js
-с esbuild 0.28.2 (`npm install -g --ignore-scripts esbuild@0.28.2`) и Python 3:
+You need Windows with Visual Studio 2022 Build Tools (C++ x64 and the Windows SDK), CMake 3.24 or newer, Python 3, and Node.js with esbuild 0.28.2 (`npm install -g --ignore-scripts esbuild@0.28.2`). Run this in the `pc` folder:
 
 ```powershell
 $env:Path = 'C:\Program Files\CMake\bin;' + $env:Path
 src\windows\build.ps1 -Architecture x64 -Version 2.3.2 `
   -Cache "$env:TEMP\opencode\build-cache"
-# результат: $env:TEMP\opencode\build-cache\build-x64\Release\TailRemote.exe
 
-# веб-бандл:
-$env:ESBUILD_PATH = "$(npm root -g)\esbuild\node_modules\@esbuild\win32-x64\esbuild.exe"
-$env:ESBUILD_VERSION = '0.28.2'
-python src\scripts\minify-web.py <папка-со-скопированным-web>
+# copy the result next to Web and apply-pc.ps1
+Copy-Item "$env:TEMP\opencode\build-cache\build-x64\Release\TailRemote.exe" .
 ```
 
-Примечание: автообновление в кастомной сборке отключено (раздел 8), поэтому
-апстрим сам изменения не перезапишет. При выходе новой версии оригинального
-TailRemote переносить правки нужно вручную: обновить `src/` по апстриму,
-повторить изменения этого репозитория, пересобрать и применить заново.
+The built web viewer is already in `Web/`. You only need to build it again after changing `src\web`:
+
+```powershell
+$env:ESBUILD_PATH = "$(npm root -g)\esbuild\node_modules\@esbuild\win32-x64\esbuild.exe"
+$env:ESBUILD_VERSION = '0.28.2'
+python src\scripts\minify-web.py <copy-of-src\web>   # changes the files in place
+```
+
+When a new official version comes out, the changes have to be moved to it by hand: update `src/`, repeat the changes, build and install again.
