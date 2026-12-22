@@ -53,7 +53,7 @@ On the computer you need the [official TailRemote](https://github.com/LewisOrton
 
 There is no ready-made file in the releases. Outside the App Store and TestFlight, an iPhone runs only apps that were signed for that very device, so you build the app yourself with Xcode on a Mac: [ios/README.md](ios/README.md). It needs iOS 17 or newer.
 
-The TailRemote project also has native apps of its own, among them for iPad and iOS. You can sign up for the test version (TestFlight) at <https://tailremote.com/apps>.
+The TailRemote project also has native apps of its own. Its README names iPad, Android, desktop and Steam Deck. You can sign up for the test version (TestFlight) at <https://tailremote.com/apps>.
 
 ## Contents
 

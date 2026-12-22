@@ -53,7 +53,7 @@ Tailscale 네트워크에서 쓰는 원격 데스크톱 [TailRemote](https://git
 
 릴리스에 바로 설치할 수 있는 파일은 없습니다. App Store나 TestFlight를 거치지 않은 앱은 그 기기용으로 서명해야만 아이폰에서 실행되기 때문입니다. 그래서 Mac의 Xcode로 직접 빌드해야 합니다. 방법은 [ios/README.md](ios/README.md)(영어)에 있고, iOS 17 이상이 필요합니다.
 
-TailRemote 공식 프로젝트에도 iPad와 iOS용을 비롯한 자체 앱이 있습니다. <https://tailremote.com/apps>에서 TestFlight 시험판을 신청할 수 있습니다.
+TailRemote 공식 프로젝트에도 자체 앱이 있습니다. 공식 README에는 iPad, 안드로이드, 데스크톱, Steam Deck용이 나와 있고, 시험판(TestFlight)은 <https://tailremote.com/apps>에서 신청할 수 있습니다.
 
 ## 폴더 구성
 
