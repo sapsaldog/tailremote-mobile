@@ -14,6 +14,14 @@
 
   var A = window.Android || null;
 
+  /** Text in the app language (assets/i18n.js); plain English if that file is missing. */
+  function T(text, vars) {
+    if (window.__trI18n) return window.__trI18n.t(text, vars);
+    return text.replace(/\{(\w+)\}/g, function (match, name) {
+      return vars && name in vars ? vars[name] : match;
+    });
+  }
+
   function call(method) {
     if (!A || typeof A[method] !== 'function') return;
     var args = Array.prototype.slice.call(arguments, 1);
@@ -165,88 +173,17 @@
 
   // ---------------------------------------------------------------- перевод панелей просмотрщика
 
-  // В веб-просмотрщике нет русской локали — переводим известные подписи
-  // встроенных панелей «Поток и изображение» и «Дисплеи и разрешение».
-  var TR_TEXT = {
-    'FPS': 'Частота кадров (FPS)',
-    'Bitrate (Mbps)': 'Битрейт (Мбит/с)',
-    'Auto': 'Авто',
-    'Applied immediately. Leave bitrate empty for the automatic limit.': 'Применяется сразу. Оставьте битрейт пустым — ограничение подберётся автоматически.',
-    'Stats HUD': 'Статистика поверх видео',
-    'Off': 'Выкл.',
-    'On': 'Вкл.',
-    'Send Ctrl+Alt+Del': 'Отправить Ctrl+Alt+Del',
-    'Advanced & diagnostics': 'Дополнительно и диагностика',
-    'Codec': 'Кодек',
-    'Automatic': 'Автоматически',
-    'Host Encoder': 'Кодировщик хоста',
-    'Browser Decoder': 'Декодер браузера',
-    'Connection': 'Соединение',
-    'Waiting for media…': 'Ожидание данных…',
-    'Waiting for encoder…': 'Ожидание кодировщика…',
-    'Waiting for network…': 'Ожидание сети…',
-    'Copy AI fix prompt': 'Скопировать запрос для ИИ',
-    'Copied': 'Скопировано',
-    'Swap Ctrl / Cmd': 'Поменять местами Ctrl и Cmd',
-    'Mode': 'Режим',
-    'Maxxing': 'Максимум',
-    'Data Saver': 'Экономия трафика',
-    'Sharp image with best smoothness when possible. Data Saver uses less bandwidth.': 'Чёткая картинка и максимальная плавность, когда это возможно. Экономия трафика расходует меньше полосы пропускания.',
-    'Offline devices on this LAN': 'Выключенные устройства в этой локальной сети',
-    'Offline': 'Не в сети',
-    'Wake': 'Включить',
-    'just now': 'только что',
-    'Displays': 'Дисплеи',
-    'Scale': 'Масштаб',
-    'Fit': 'Вписать',
-    'Open in new tab': 'Открыть в новой вкладке',
-    'Remove virtual display': 'Удалить виртуальный дисплей',
-    '+ Add virtual display': '+ Добавить виртуальный дисплей',
-    'Create a virtual display matched 1:1 to this screen': 'Создать виртуальный дисплей под размер этого экрана (1:1)',
-    'Setting up virtual display: approve any Windows driver prompt if shown': 'Настройка виртуального дисплея: подтвердите запрос драйвера Windows, если он появится',
-    'macOS uses 1× or 2× scaling.': 'macOS использует масштаб 1× или 2×.',
-    'Restore': 'Вернуть как было',
-    'Use a virtual display': 'Создать виртуальный дисплей',
-    'Host resolution': 'Разрешение хоста',
-    'Enable Screen Recording on the host to view its desktop.': 'Включите запись экрана на хосте, чтобы видеть его рабочий стол.',
-    'This display is no longer connected.': 'Этот дисплей больше не подключён.',
-    'No display connected on this device.': 'На этом устройстве нет подключённых дисплеев.'
-  };
-
-  var TR_PATTERNS = [
-    [/^Match my screen$/, 'Под размер экрана'],
-    [/^Match my screen \((\d+\s*×\s*\d+)\)$/, 'Под размер экрана ($1)'],
-    [/^Matched \((\d+\s*×\s*\d+)\)$/, 'Совпадает ($1)'],
-    [/^Automatic \(([^)]+)\)$/, 'Автоматически ($1)'],
-    [/^Open (.+) in new tab$/, 'Открыть «$1» в новой вкладке'],
-    [/^(\d+)m ago$/, '$1 мин назад'],
-    [/^(\d+)h ago$/, '$1 ч назад'],
-    [/^(\d+)d ago$/, '$1 дн. назад'],
-    [/^Connecting to (.+)…$/, 'Подключение к $1…'],
-    [/^Reconnecting to (.+)…$/, 'Переподключение к $1…'],
-    [/^Reconnecting…$/, 'Переподключение…'],
-    [/^Connection lost$/, 'Соединение потеряно'],
-    [/^Connection failed$/, 'Не удалось подключиться'],
-    [/^Connected to (.+)$/, 'Подключено к $1']
-  ];
+  // The dictionaries are in assets/i18n.js. In English nothing is translated here.
+  var viewerText = (window.__trI18n && window.__trI18n.viewer) || null;
 
   function translateString(s) {
-    if (!s || typeof s !== 'string') return s;
-    var lead = /^\s*/.exec(s)[0];
-    var trail = /\s*$/.exec(s)[0];
-    var core = s.slice(lead.length, s.length - trail.length);
-    if (!core) return s;
-    if (Object.prototype.hasOwnProperty.call(TR_TEXT, core)) return lead + TR_TEXT[core] + trail;
-    for (var i = 0; i < TR_PATTERNS.length; i++) {
-      if (TR_PATTERNS[i][0].test(core)) return lead + core.replace(TR_PATTERNS[i][0], TR_PATTERNS[i][1]) + trail;
-    }
-    return s;
+    return viewerText ? viewerText(s) : s;
   }
 
   var TR_ATTRS = ['placeholder', 'title', 'aria-label'];
 
   function translateTree(root) {
-    if (!root || !document.createTreeWalker) return;
+    if (!viewerText || !root || !document.createTreeWalker) return;
     try {
       var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
       var node;
@@ -274,7 +211,7 @@
   }
 
   function watchTranslations(host) {
-    if (!host || !window.MutationObserver || host.__trObs) return;
+    if (!viewerText || !host || !window.MutationObserver || host.__trObs) return;
     var obs = new MutationObserver(function (muts) {
       if (host.__trBusy) return;
       host.__trBusy = true;
@@ -343,7 +280,7 @@
     if (cornerBtn && cornerBtn.isConnected) return;
     cornerBtn = el('button', {
       class: 'trCorner',
-      'aria-label': 'Настройки TailRemote',
+      'aria-label': T('TailRemote settings'),
       onclick: function () { open(); }
     });
     cornerBtn.innerHTML = GEAR_SVG;
@@ -418,20 +355,20 @@
       var bitrate = inputs.length > 1 ? inputs[1] : null;
       // Если страница изменилась и поля объявляют чужие диапазоны — не переопределяем и не клампим.
       if (!rangeCompatible(fps, 1, 120) || (bitrate && !rangeCompatible(bitrate, 1, 50))) {
-        console.warn('[TailRemote] Поля настроек потока не совпадают с ожиданиями — переопределение диапазонов пропущено');
+        console.warn('[TailRemote] Unexpected stream fields, their ranges are left unchanged');
         return;
       }
       streamFpsInput = fps;
       fps.setAttribute('min', '1');
       fps.setAttribute('max', '120');
       fps.setAttribute('step', '1');
-      fps.title = '1–120 кадров/с';
+      fps.title = T('1–120 fps');
       if (bitrate) {
         streamBitrateInput = bitrate;
         bitrate.setAttribute('min', '1');
         bitrate.setAttribute('max', '50');
         bitrate.setAttribute('step', '1');
-        bitrate.title = '1–50 Мбит/с';
+        bitrate.title = T('1–50 Mbps');
       }
       // Сохранённые ранее значения вне диапазона приводим к допустимым.
       setTimeout(function () {
@@ -446,7 +383,7 @@
     var hint = host.querySelector('p.sub');
     var note = el('p', {
       class: 'trNote',
-      text: 'FPS 1–120, битрейт 1–50 Мбит/с. Значения применяются сразу.'
+      text: T('FPS 1–120, bitrate 1–50 Mbps. Changes apply immediately.')
     });
     if (hint && hint.parentNode) hint.parentNode.insertBefore(note, hint.nextSibling);
     else host.appendChild(note);
@@ -474,7 +411,7 @@
         }
       }
       if (!streamOk) {
-        setPlaceholder(streamHost, 'Настройки потока станут доступны после подключения к серверу.');
+        setPlaceholder(streamHost, T('Stream settings appear here once you connect to a server.'));
       }
 
       displayOk = false;
@@ -485,7 +422,7 @@
           translateTree(displayHost);
         }
         if (!displayOk) {
-          setPlaceholder(displayHost, 'Список дисплеев станет доступен после подключения к серверу.');
+          setPlaceholder(displayHost, T('Displays appear here once you connect to a server.'));
         }
       }
       // Если открыть панель не удалось (просмотрщик ещё не готов) — диалог не оставляем.
@@ -526,7 +463,7 @@
 
   function connectTo(url) {
     var u = (url || '').trim();
-    if (!u) { call('toast', 'Введите адрес сервера'); return; }
+    if (!u) { call('toast', T('Enter a server address')); return; }
     call('setServer', u);
   }
 
@@ -543,7 +480,7 @@
     item.appendChild(btn);
     item.appendChild(el('button', {
       class: 'trDel',
-      'aria-label': 'Удалить сервер',
+      'aria-label': T('Remove server'),
       text: '×',
       onclick: function () {
         call('forgetServer', s.url);
@@ -558,7 +495,7 @@
     serverListWrap.innerHTML = '';
     var saved = cfg.saved || [];
     if (!saved.length) {
-      serverListWrap.appendChild(el('div', { class: 'trSub', text: 'Пока пусто. Подключитесь к серверу — он появится здесь.' }));
+      serverListWrap.appendChild(el('div', { class: 'trSub', text: T('Nothing here yet. Servers you connect to are saved here.') }));
       return;
     }
     saved.forEach(function (s) { serverListWrap.appendChild(serverItem(s)); });
@@ -584,7 +521,7 @@
   function buildOverlay() {
     var cfg = readSettings();
 
-    overlay = el('div', { id: ROOT_ID, role: 'dialog', 'aria-label': 'Настройки' });
+    overlay = el('div', { id: ROOT_ID, role: 'dialog', 'aria-label': T('Settings') });
     // Инлайновые стили — страховка: вкладка гарантированно поверх видео
     // (position:fixed + максимальный z-index), даже если CSS не применился.
     overlay.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483646;'
@@ -622,8 +559,8 @@
 
     // --- шапка
     var head = el('div', { id: 'trHead' });
-    head.appendChild(el('h1', { text: 'Настройки' }));
-    head.appendChild(el('button', { class: 'trIconBtn', 'aria-label': 'Закрыть', text: '✕', onclick: function () { close(); } }));
+    head.appendChild(el('h1', { text: T('Settings') }));
+    head.appendChild(el('button', { class: 'trIconBtn', 'aria-label': T('Close'), text: '✕', onclick: function () { close(); } }));
     overlay.appendChild(head);
 
     var body = el('div', { id: 'trBody' });
@@ -632,7 +569,7 @@
 
     // --- секция «Сервер»
     var secServer = el('section', { class: 'trSec' });
-    secServer.appendChild(el('h2', { text: 'Сервер' }));
+    secServer.appendChild(el('h2', { text: T('Server') }));
     var input = el('input', {
       class: 'trInput',
       type: 'url',
@@ -650,8 +587,8 @@
     inputRow.appendChild(input);
     var bQr = el('button', {
       class: 'trQrBtn',
-      'aria-label': 'Сканировать QR-код',
-      title: 'Сканировать QR-код',
+      'aria-label': T('Scan QR code'),
+      title: T('Scan QR code'),
       onclick: function () { call('scanQr'); }
     });
     bQr.innerHTML = QR_SVG;
@@ -659,9 +596,9 @@
     secServer.appendChild(inputRow);
     var rowBtns = el('div', { class: 'trRow' });
     rowBtns.style.cssText = 'display:flex;gap:8px;margin-top:8px;padding:0';
-    var bConnect = el('button', { class: 'trBtn trBtnPrimary', text: 'Подключиться', onclick: function () { connectTo(input.value); } });
+    var bConnect = el('button', { class: 'trBtn trBtnPrimary', text: T('Connect'), onclick: function () { connectTo(input.value); } });
     bConnect.style.flex = '1';
-    var bReconnect = el('button', { class: 'trBtn', text: 'Переподключить', onclick: function () {
+    var bReconnect = el('button', { class: 'trBtn', text: T('Reconnect'), onclick: function () {
       var rc = document.getElementById('reconnect');
       if (rc) { close(); setTimeout(function () { rc.click(); }, 90); }
       else call('reload');
@@ -669,12 +606,12 @@
     rowBtns.appendChild(bConnect);
     rowBtns.appendChild(bReconnect);
     secServer.appendChild(rowBtns);
-    secServer.appendChild(el('div', { class: 'trSub', text: 'Tailscale: https://имя-машины.ts.net:7443 · Локальная сеть: https://ip-адрес:7444. Токен указывается в адресе: https://адрес:7444/?token=…' }));
+    secServer.appendChild(el('div', { class: 'trSub', text: T('Tailscale: https://machine-name.ts.net:7443 · Local network: https://ip-address:7444. The token goes in the address: https://address:7444/?token=…') }));
     body.appendChild(secServer);
 
     // --- секция «Сохранённые серверы»
     var secSaved = el('section', { class: 'trSec' });
-    secSaved.appendChild(el('h2', { text: 'Сохранённые серверы' }));
+    secSaved.appendChild(el('h2', { text: T('Saved servers') }));
     serverListWrap = el('div');
     fillServerList(cfg);
     secSaved.appendChild(serverListWrap);
@@ -682,10 +619,10 @@
 
     // --- секция «Сеанс»
     var secSession = el('section', { class: 'trSec' });
-    secSession.appendChild(el('h2', { text: 'Сеанс' }));
+    secSession.appendChild(el('h2', { text: T('Session') }));
 
     // звук
-    var soundCfg = toggleRow('Звук', attrOn('sound', 'aria-pressed'), function (checked, inp) {
+    var soundCfg = toggleRow(T('Sound'), attrOn('sound', 'aria-pressed'), function (checked, inp) {
       var btn = document.getElementById('sound');
       if (!btn) { inp.checked = !checked; return; }
       btn.click();
@@ -697,7 +634,7 @@
     // кнопки мыши (только на сенсорных экранах)
     var mouseBtn = document.getElementById('mouseButton');
     if (mouseBtn && visible(mouseBtn)) {
-      var mouseCfg = toggleRow('Кнопки мыши', attrOn('mouseButton', 'aria-pressed'), function (checked, inp) {
+      var mouseCfg = toggleRow(T('Mouse buttons'), attrOn('mouseButton', 'aria-pressed'), function (checked, inp) {
         var btn = document.getElementById('mouseButton');
         if (!btn) { inp.checked = !checked; return; }
         btn.click();
@@ -711,7 +648,7 @@
     if (updBtn && visible(updBtn)) {
       secSession.appendChild(el('button', {
         class: 'trBtn trBtnBlock',
-        text: '⬇  Обновить хост',
+        text: '⬇  ' + T('Update host'),
         style: 'margin-top:6px;margin-bottom:0',
         onclick: function () { clickViewer('updateButton'); }
       }));
@@ -719,14 +656,14 @@
     if (secSession.childNodes.length > 1) body.appendChild(secSession);
 
     // --- «Поток и изображение» (встроенная панель просмотрщика, развёрнута)
-    streamFold = foldSection('Поток и изображение', 'trStreamHost');
+    streamFold = foldSection(T('Stream & quality'), 'trStreamHost');
     streamHost = streamFold.host;
     body.appendChild(streamFold.details);
 
     // --- «Дисплеи и разрешение» (встроенная панель просмотрщика, развёрнута)
     displayEnabled = visible(document.getElementById('displayButton'));
     if (displayEnabled) {
-      displayFold = foldSection('Дисплеи и разрешение', 'trDisplayHost');
+      displayFold = foldSection(T('Display & resolution'), 'trDisplayHost');
       displayHost = displayFold.host;
       body.appendChild(displayFold.details);
     }
@@ -746,24 +683,24 @@
 
     // --- секция «Приложение»
     var secApp = el('section', { class: 'trSec' });
-    secApp.appendChild(el('h2', { text: 'Приложение' }));
+    secApp.appendChild(el('h2', { text: T('App') }));
 
-    var keepCfg = toggleRow('Не выключать экран', cfg.keepScreenOn !== false, function (v) {
+    var keepCfg = toggleRow(T('Keep screen on'), cfg.keepScreenOn !== false, function (v) {
       call('setSetting', 'keepScreenOn', v ? '1' : '0');
     });
     secApp.appendChild(keepCfg.row);
 
-    var sslCfg = toggleRow('Доверять самоподписанным сертификатам', cfg.ignoreSslErrors !== false, function (v) {
+    var sslCfg = toggleRow(T('Trust self-signed certificates'), cfg.ignoreSslErrors !== false, function (v) {
       call('setSetting', 'ignoreSslErrors', v ? '1' : '0');
     });
     secApp.appendChild(sslCfg.row);
-    secApp.appendChild(el('div', { class: 'trSub', text: 'При включении первое подключение к серверу с самоподписанным сертификатом спросит разрешение и запомнит его отпечаток. Если отпечаток потом изменится — соединение будет отклонено с кнопкой повторного доверия. Нужен для локальных адресов вида https://192.168.x.x:7444.' }));
+    secApp.appendChild(el('div', { class: 'trSub', text: T('When this is on, the app asks before it first connects to a server with a self-signed certificate and remembers the fingerprint. If the fingerprint changes later, the connection is refused and a button lets you trust it again. Needed for local addresses such as https://192.168.x.x:7444.') }));
     body.appendChild(secApp);
 
     // --- секция «Статус»
     var secStatus = el('section', { class: 'trSec' });
-    secStatus.appendChild(el('h2', { text: 'Статус' }));
-    statusRow = el('div', { class: 'trRow' }, el('label', { class: 'trLabel', text: 'Соединение' }), el('div', { class: 'trSub', id: 'trStatusText', text: '…' }));
+    secStatus.appendChild(el('h2', { text: T('Status') }));
+    statusRow = el('div', { class: 'trRow' }, el('label', { class: 'trLabel', text: T('Connection') }), el('div', { class: 'trSub', id: 'trStatusText', text: '…' }));
     statusRow.lastChild.style.marginTop = '0';
     secStatus.appendChild(statusRow);
     secStatus.appendChild(el('div', { class: 'trSub', id: 'trAddrText', text: '' }));
@@ -771,33 +708,34 @@
 
     // --- секция «Диагностика»
     var secDiag = el('section', { class: 'trSec' });
-    secDiag.appendChild(el('h2', { text: 'Диагностика' }));
+    secDiag.appendChild(el('h2', { text: T('Diagnostics') }));
     var diagOut = el('div', { class: 'trSub' });
     diagOut.style.cssText = 'white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;line-height:1.5';
-    diagOut.textContent = 'Нажмите «Проверить сервер» — будут показаны ответ /api/status и состояние видеопотока.';
+    diagOut.textContent = T('Tap “Check server” to see the /api/status response and the state of the video stream.');
     secDiag.appendChild(diagOut);
     secDiag.appendChild(el('button', {
       class: 'trBtn trBtnBlock',
-      text: '🔍  Проверить сервер',
+      text: '🔍  ' + T('Check server'),
       style: 'margin-top:8px',
       onclick: function () { runDiagnostics(diagOut); }
     }));
     secDiag.appendChild(el('button', {
       class: 'trBtn trBtnBlock',
-      text: '🔗  Открыть адрес в системном браузере',
+      text: '🔗  ' + T('Open in browser'),
       onclick: function () { call('openUrl', location.href); }
     }));
     body.appendChild(secDiag);
 
     // --- секция «О приложении»
     var secAbout = el('section', { class: 'trSec' });
-    secAbout.appendChild(el('h2', { text: 'О приложении' }));
-    secAbout.appendChild(el('div', { class: 'trSub', text: 'TailRemote для Android 1.0 — оболочка для веб-просмотрщика TailRemote.' }));
-    secAbout.appendChild(el('div', { class: 'trSub', text: 'Встроенный просмотрщик: LewisOrton/tailremote (AGPL-3.0).' }));
+    secAbout.appendChild(el('h2', { text: T('About') }));
+    secAbout.appendChild(el('div', { class: 'trSub', text: T('TailRemote for Android {version} — a wrapper around the TailRemote web viewer.', { version: cfg.version || '' }) }));
+    secAbout.appendChild(el('div', { class: 'trSub', text: T('Modified version based on TailRemote Custom by Hamalekk (AGPL-3.0). Source code: github.com/sapsaldog/tailremote-custom') }));
+    secAbout.appendChild(el('div', { class: 'trSub', text: T('Built-in viewer: LewisOrton/tailremote (AGPL-3.0).') }));
     secAbout.appendChild(el('button', {
       class: 'trBtn trBtnBlock',
-      text: 'Открыть страницу проекта',
-      onclick: function () { call('openUrl', 'https://github.com/LewisOrton/tailremote'); },
+      text: T('Open project page'),
+      onclick: function () { call('openUrl', 'https://github.com/sapsaldog/tailremote-custom'); },
       style: 'margin-top:10px;margin-bottom:0'
     }));
     body.appendChild(secAbout);
@@ -815,24 +753,24 @@
 
   function runDiagnostics(out) {
     var lines = [];
-    lines.push('Страница: ' + location.href);
-    lines.push('Сеть: ' + (navigator.onLine ? 'в сети' : 'нет сети'));
+    lines.push(T('Page: {url}', { url: location.href }));
+    lines.push(navigator.onLine ? T('Network: online') : T('Network: offline'));
     var v = document.getElementById('screen');
-    lines.push('Видео: ' + (v && v.srcObject ? 'поток есть' : 'потока нет'));
+    lines.push(v && v.srcObject ? T('Video: stream active') : T('Video: no stream'));
     var conn = document.getElementById('connection');
     if (conn && !conn.hidden && window.getComputedStyle(conn).display !== 'none') {
       var ct = document.getElementById('connectionTitle');
-      lines.push('Окно подключения: ' + (ct ? (ct.textContent || '') : 'видно'));
+      lines.push(T('Connection screen: {text}', { text: ct ? (ct.textContent || '') : T('visible') }));
     }
     try {
       if (A && typeof A.getDiagnosticsJson === 'function') {
         var d = JSON.parse(A.getDiagnosticsJson());
-        if (d.lastError) lines.push('Последняя ошибка: ' + d.lastError);
+        if (d.lastError) lines.push(T('Last error: {text}', { text: d.lastError }));
       }
     } catch (e) { /* ignore */ }
     var ua = navigator.userAgent || '';
     var wv = /Chrome\/([\d.]+)/.exec(ua);
-    lines.push('Браузер (WebView): ' + (wv ? 'Chrome ' + wv[1] : ua.slice(0, 60)));
+    lines.push(T('Browser (WebView): {name}', { name: wv ? 'Chrome ' + wv[1] : ua.slice(0, 60) }));
     out.textContent = lines.join('\n');
     fetch('/api/status', { cache: 'no-store' })
       .then(function (r) { return r.text().then(function (t) { return { status: r.status, text: t }; }); })
@@ -842,7 +780,7 @@
         out.textContent = lines.join('\n');
       })
       .catch(function (e) {
-        lines.push('GET /api/status → ошибка: ' + (e && e.message ? e.message : e));
+        lines.push(T('GET /api/status → error: {text}', { text: e && e.message ? e.message : e }));
         out.textContent = lines.join('\n');
       });
   }
@@ -854,15 +792,15 @@
     var connTitle = document.getElementById('connectionTitle');
     var txt = '…';
     if (conn && !conn.hidden && window.getComputedStyle(conn).display !== 'none') {
-      txt = translateString(connTitle ? (connTitle.textContent || 'Подключение…') : 'Подключение…');
+      txt = translateString(connTitle ? connTitle.textContent : '') || T('Connecting…');
     } else {
-      txt = 'Подключено';
+      txt = T('Connected');
     }
     t.textContent = txt;
     var a = document.getElementById('trAddrText');
     if (a) {
       var cfg = readSettings();
-      a.textContent = cfg.server ? 'Сервер: ' + cfg.server : '';
+      a.textContent = cfg.server ? T('Server: {url}', { url: cfg.server }) : '';
     }
     syncPanelsIfNeeded();
   }
@@ -913,7 +851,7 @@
       serverInput.value = u;
       try { serverInput.focus(); } catch (e) { /* ok */ }
     }
-    call('toast', 'QR-код прочитан: ' + u);
+    call('toast', T('QR code scanned: {url}', { url: u }));
   };
 
   // ---------------------------------------------------------------- установка

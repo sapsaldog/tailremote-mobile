@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Side margin of the home screen: wider on unfolded phones and tablets -->
+    <dimen name="home_side_padding">168dp</dimen>
+</resources>

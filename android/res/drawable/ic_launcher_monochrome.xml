@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One-colour version for themed icons (Android 13+): shapes of the official
+     TailRemote icon (web/icon.svg, (c) LewisOrton, AGPL-3.0) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.325"
+        android:scaleY="0.325"
+        android:translateX="11.2625"
+        android:translateY="8.3375">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M188.7,95Q188.7,82 175,82H82Q68,82 68,96v59q0,13 14,13h52Q137.943,168 138.857,171.2L140.4,176.6q0.7,3 -3,3H82q-26,0 -26,-25V96q0,-25 25,-25h94q26,0 26,26v45q0,8 -6,8t-6.3,-4Z" />
+        <path
+            android:pathData="M90.5,122.5v2.3m71,-2.3v2.3"
+            android:strokeWidth="8"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M113,131q13,14 26,0"
+            android:strokeWidth="5"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M145,150q-1.7,-7 5,-5l52,18q6,2 1,8l-15,4 12,14q6,7 -1,12 -5,5 -10,-1l-16,-16L167.2,193C164.2,197.7 160.2,198.5 158.7,193.4Z" />
+    </group>
+</vector>

@@ -1,39 +1,82 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- English: used for every language without its own folder -->
 <resources>
-    <string name="app_name">TailRemote</string>
-    <string name="setup_hint">https://machine.ts.net:7443</string>
-    <string name="setup_connect">Подключиться</string>
-    <string name="setup_help">Tailscale: https://имя-машины.ts.net:7443\nЛокальная сеть: https://ip-адрес:7444\n\nЕсли хост требует токен, укажите его в адресе: https://host:7444/?token=ваш-токен\n\nАдрес можно изменить позже — кнопка настроек в углу экрана или сканер QR-кода рядом с полем ввода.</string>
-    <string name="home_recent">Последние подключения</string>
-    <string name="home_no_recents">Пока пусто. Подключитесь к серверу — здесь появятся до трёх последних.</string>
-    <string name="home_address">Сервер</string>
-    <string name="home_bad_url">Некорректный адрес. Проверьте формат ссылки.</string>
-    <string name="qr_desc">Сканировать QR-код</string>
-    <string name="scan_title">Наведите камеру на QR-код</string>
-    <string name="scan_focus_hint">Коснитесь изображения, чтобы навести фокус</string>
-    <string name="scan_torch">Вспышка</string>
-    <string name="scan_switch">Камера</string>
-    <string name="scan_cancel">Отмена</string>
-    <string name="scan_fail">Не удалось включить камеру. Проверьте разрешения.</string>
 
-    <!-- Экран сеанса (MainActivity) -->
-    <string name="fail_retry">Повторить</string>
-    <string name="fail_browser">В браузере</string>
-    <string name="fail_change_server">Изменить сервер</string>
-    <string name="fail_trust">Доверить сертификат</string>
-    <string name="connect_bad_url">Некорректный адрес сервера</string>
-    <string name="download_started">Загрузка: %1$s</string>
-    <string name="download_manager_missing">Загрузчик недоступен</string>
-    <string name="download_failed">Не удалось начать загрузку</string>
-    <string name="download_no_permission">Нет разрешения на запись файлов — загрузка не начата</string>
-    <string name="file_chooser_title">Выберите файл</string>
-    <string name="ssl_dialog_title">Недоверенный сертификат</string>
-    <string name="ssl_dialog_message">Сервер: %1$s\n\nОтпечаток SHA-256:\n%2$s\n\nДоверять этому сертификату? Подтверждайте, только если сервер — ваш.</string>
-    <string name="ssl_trust">Доверять</string>
-    <string name="ssl_cancel">Отмена</string>
-    <string name="ssl_not_enabled">Сертификат сервера не доверен. Включите принятие самоподписанных сертификатов в настройках или измените сервер.</string>
-    <string name="ssl_extract_failed">Не удалось извлечь сертификат сервера. Соединение отклонено.</string>
-    <string name="ssl_fingerprint_failed">Не удалось вычислить отпечаток сертификата. Соединение отклонено.</string>
-    <string name="ssl_changed">Сертификат сервера изменился (%1$s). Соединение отклонено. Если замена намеренна — нажмите «Доверить сертификат».</string>
-    <string name="ssl_rejected">Соединение отклонено. Сертификат сервера не сохранён.</string>
+    <!-- Home screen (HomeActivity) -->
+    <string name="app_name">TailRemote</string>
+    <string name="lang_code">en</string>
+    <string name="setup_hint">https://machine.ts.net:7443</string>
+    <string name="setup_connect">Connect</string>
+    <string name="setup_help">Tailscale: https://machine-name.ts.net:7443\nLocal network: https://ip-address:7444\n\nIf the host needs a token, add it to the address: https://host:7444/?token=your-token\n\nYou can change the address later with the settings button in the corner of the screen or the QR scanner next to the address field.</string>
+    <string name="home_recent">Recent connections</string>
+    <string name="home_no_recents">Nothing here yet. The last three servers you connect to will appear here.</string>
+    <string name="recent_remove">Remove from recent connections</string>
+    <string name="home_address">Server address</string>
+    <string name="home_bad_url">Invalid address. Check the link format.</string>
+    <string name="qr_desc">Scan QR code</string>
+    <string name="scanner_unavailable">The scanner is not available</string>
+
+    <!-- My Devices (HomeActivity, DeviceFinder) -->
+    <string name="devices_title">My Devices</string>
+    <string name="devices_refresh">Refresh the device list</string>
+    <string name="devices_looking">Looking for your computers…</string>
+    <string name="devices_empty">No computers found yet. Connect to one computer once, by address or QR code, and the others will appear here automatically.</string>
+    <string name="devices_unreachable">None of your computers answered. Check that Tailscale is turned on on this phone.</string>
+    <string name="devices_connect">Connect</string>
+    <string name="devices_connect_desc">Connect to %1$s</string>
+    <string name="devices_checking">Checking…</string>
+    <string name="devices_online">Online</string>
+    <string name="devices_latency">Online · %1$d ms</string>
+    <string name="devices_offline">Offline</string>
+    <string name="devices_offline_since">Offline · %1$s</string>
+    <string name="time_just_now">just now</string>
+    <string name="time_min_ago">%1$dm ago</string>
+    <string name="time_hour_ago">%1$dh ago</string>
+    <string name="time_day_ago">%1$dd ago</string>
+
+    <!-- Language choice (Android 13+) -->
+    <string name="language_title">Language</string>
+    <string name="language_current">Language: %1$s</string>
+    <string name="language_system">System default</string>
+
+    <!-- QR scanner (ScanActivity) -->
+    <string name="scan_title">Point the camera at the QR code</string>
+    <string name="scan_focus_hint">Tap the picture to focus</string>
+    <string name="scan_torch">Flash</string>
+    <string name="scan_switch">Camera</string>
+    <string name="scan_cancel">Cancel</string>
+    <string name="scan_fail">Could not open the camera. Check its permission.</string>
+
+    <!-- Session screen (MainActivity) -->
+    <string name="fail_retry">Retry</string>
+    <string name="fail_browser">Browser</string>
+    <string name="fail_change_server">Change server</string>
+    <string name="fail_trust">Trust certificate</string>
+    <string name="fail_load">Could not load the viewer (%1$d %2$s). Check the address: %3$s</string>
+    <string name="fail_http">The server answered HTTP %1$d. %2$s</string>
+    <string name="fail_http_token">An access token is required: add ?token=… to the server address.</string>
+    <string name="fail_http_address">Check the server address.</string>
+    <string name="connect_bad_url">Invalid server address</string>
+    <string name="link_open_failed">Could not open the link</string>
+    <string name="download_started">Downloading: %1$s</string>
+    <string name="download_manager_missing">The download manager is not available</string>
+    <string name="download_failed">Could not start the download</string>
+    <string name="download_no_permission">No permission to save files. The download did not start.</string>
+    <string name="file_chooser_title">Choose a file</string>
+    <string name="ssl_dialog_title">Untrusted certificate</string>
+    <string name="ssl_dialog_message">Server: %1$s\n\nSHA-256 fingerprint:\n%2$s\n\nTrust this certificate? Confirm only if the server is yours.</string>
+    <string name="ssl_trust">Trust</string>
+    <string name="ssl_cancel">Cancel</string>
+    <string name="ssl_not_enabled">The server certificate is not trusted. Allow self-signed certificates in the settings or change the server.</string>
+    <string name="ssl_extract_failed">Could not read the server certificate. The connection was blocked.</string>
+    <string name="ssl_fingerprint_failed">Could not calculate the certificate fingerprint. The connection was blocked.</string>
+    <string name="ssl_changed">The server certificate has changed (%1$s), so the connection was blocked. If you replaced it yourself, tap “Trust certificate”.</string>
+    <string name="ssl_rejected">Connection cancelled. The server certificate was not saved.</string>
+
+    <!-- Last error, shown under Diagnostics in the settings -->
+    <string name="diag_ssl_no_cert">SSL: certificate not readable — %1$s</string>
+    <string name="diag_ssl_fingerprint">SSL: fingerprint calculation failed — %1$s</string>
+    <string name="diag_ssl_changed">SSL: certificate fingerprint changed — %1$s</string>
+    <string name="diag_ssl_rejected">SSL: certificate rejected by the user — %1$s</string>
+    <string name="diag_ssl_closed">SSL: trust dialog closed — %1$s</string>
 </resources>

@@ -19,6 +19,7 @@
         android:usesCleartextTraffic="true"
         android:hardwareAccelerated="true"
         android:enableOnBackInvokedCallback="true"
+        android:localeConfig="@xml/locales_config"
         android:allowBackup="false">
 
         <!-- Главное меню: последние подключения + ввод адреса + QR-сканер -->

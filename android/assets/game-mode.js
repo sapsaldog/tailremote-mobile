@@ -19,6 +19,14 @@
 
   // ------------------------------------------------------------------ утилиты
 
+  /** Text in the app language (assets/i18n.js); plain English if that file is missing. */
+  function T(text, vars) {
+    if (window.__trI18n) return window.__trI18n.t(text, vars);
+    return text.replace(/\{(\w+)\}/g, function (match, name) {
+      return vars && name in vars ? vars[name] : match;
+    });
+  }
+
   function clamp(n, lo, hi) {
     return Math.max(lo, Math.min(hi, n));
   }
@@ -65,10 +73,10 @@
   // ------------------------------------------------------------------ клавиши
 
   var KEY_OPTIONS = [
-    ['mouse:0', 'ЛКМ (мышь)'],
-    ['mouse:2', 'ПКМ (мышь)'],
-    ['mouse:1', 'СКМ (мышь)'],
-    ['key:Space', 'Пробел'],
+    ['mouse:0', T('Left click (mouse)')],
+    ['mouse:2', T('Right click (mouse)')],
+    ['mouse:1', T('Middle click (mouse)')],
+    ['key:Space', T('Space')],
     ['key:Enter', 'Enter'],
     ['key:Escape', 'Esc'],
     ['key:Tab', 'Tab'],
@@ -138,8 +146,8 @@
   function labelForBinding(binding) {
     if (KEY_LABELS[binding]) return KEY_LABELS[binding];
     if (typeof binding === 'string' && binding.indexOf('mouse:') === 0) {
-      var m = { '0': 'ЛКМ', '1': 'СКМ', '2': 'ПКМ' }[binding.slice(6)];
-      return m || ('Мышь ' + binding.slice(6));
+      var m = { '0': T('Left click'), '1': T('Middle click'), '2': T('Right click') }[binding.slice(6)];
+      return m || T('Mouse {n}', { n: binding.slice(6) });
     }
     if (typeof binding === 'string' && binding.indexOf('key:') === 0) {
       var c = binding.slice(4);
@@ -148,6 +156,20 @@
       return c;
     }
     return binding || '—';
+  }
+
+  // Labels the app gives to buttons itself. A saved one follows the app language;
+  // a label typed by the user stays as it is.
+  var DEFAULT_LABELS = {
+    'mouse:0': ['Left click', 'Left click (mouse)'],
+    'mouse:1': ['Middle click', 'Middle click (mouse)'],
+    'mouse:2': ['Right click', 'Right click (mouse)'],
+    'key:Space': ['Jump', 'Space']
+  };
+
+  function followLanguage(label, binding) {
+    var texts = DEFAULT_LABELS[binding];
+    return texts && window.__trI18n ? window.__trI18n.follow(label, texts) : label;
   }
 
   function parseBinding(b) {
@@ -223,8 +245,8 @@
         keys: { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD' }
       },
       buttons: [
-        { id: 'b1', label: 'ЛКМ', binding: 'mouse:0', x: 0.82, y: 0.38, size: 60, opacity: 0.7, dragLook: false },
-        { id: 'b2', label: 'Прыжок', binding: 'key:Space', x: 0.86, y: 0.80, size: 60, opacity: 0.7, dragLook: false },
+        { id: 'b1', label: T('Left click'), binding: 'mouse:0', x: 0.82, y: 0.38, size: 60, opacity: 0.7, dragLook: false },
+        { id: 'b2', label: T('Jump'), binding: 'key:Space', x: 0.86, y: 0.80, size: 60, opacity: 0.7, dragLook: false },
         { id: 'b3', label: 'E', binding: 'key:KeyE', x: 0.72, y: 0.65, size: 54, opacity: 0.65, dragLook: false },
         { id: 'b4', label: 'R', binding: 'key:KeyR', x: 0.72, y: 0.86, size: 54, opacity: 0.65, dragLook: false }
       ],
@@ -275,7 +297,7 @@
           seen[id] = 1;
           var binding = normBinding(b.binding, 'key:Space');
           var label = b.label == null ? labelForBinding(binding) : String(b.label).slice(0, 24);
-          if (!label) label = labelForBinding(binding);
+          label = label ? followLanguage(label, binding) : labelForBinding(binding);
           list.push({
             id: id,
             label: label,
@@ -1002,8 +1024,8 @@
     if (toggleEl) {
       toggleEl.setAttribute('aria-pressed', active ? 'true' : 'false');
       toggleEl.title = active
-        ? 'Игровой режим включён (долгое нажатие — настройки)'
-        : 'Игровой режим (долгое нажатие в игре — настройки)';
+        ? T('Game mode is on (long press for settings)')
+        : T('Game mode (long press while on for settings)');
     }
     layerEl.classList.toggle('gmOn', active && !settingsOpen && !layoutMode);
     layerEl.classList.toggle('gmLayout', active && layoutMode);
@@ -1083,9 +1105,9 @@
     toggleEl = document.createElement('button');
     toggleEl.type = 'button';
     toggleEl.id = 'gmToggle';
-    toggleEl.setAttribute('aria-label', 'Игровой режим');
+    toggleEl.setAttribute('aria-label', T('Game mode'));
     toggleEl.setAttribute('aria-pressed', 'false');
-    toggleEl.title = 'Игровой режим (долгое нажатие в игре — настройки)';
+    toggleEl.title = T('Game mode (long press while on for settings)');
     toggleEl.innerHTML = GAMEPAD_SVG;
     document.body.appendChild(toggleEl);
 
@@ -1095,8 +1117,8 @@
     layerEl.innerHTML =
       '<div id="gmGesture" aria-hidden="true"></div>' +
       '<div id="gmButtons"></div>' +
-      '<div id="gmStick" role="application" aria-label="Виртуальный джойстик"><div class="gmKnob"></div></div>' +
-      '<div id="gmLayoutBar"><span>Перетащите кнопки</span><button type="button" id="gmLayoutDone">Готово</button></div>';
+      '<div id="gmStick" role="application" aria-label="' + T('Virtual joystick') + '"><div class="gmKnob"></div></div>' +
+      '<div id="gmLayoutBar"><span>' + T('Drag the buttons') + '</span><button type="button" id="gmLayoutDone">' + T('Done') + '</button></div>';
     document.body.appendChild(layerEl);
 
     gestureEl = document.getElementById('gmGesture');
@@ -1110,15 +1132,15 @@
     settingsEl.id = 'gmSettings';
     settingsEl.setAttribute('role', 'dialog');
     settingsEl.setAttribute('aria-modal', 'true');
-    settingsEl.setAttribute('aria-label', 'Настройки игрового режима');
+    settingsEl.setAttribute('aria-label', T('Game mode settings'));
     settingsEl.innerHTML =
       '<div class="gmSheet">' +
-      '<div class="gmHead"><h2>Настройки игрового режима</h2>' +
-      '<button type="button" class="gmClose" id="gmSettingsClose" aria-label="Закрыть">✕</button></div>' +
+      '<div class="gmHead"><h2>' + T('Game mode settings') + '</h2>' +
+      '<button type="button" class="gmClose" id="gmSettingsClose" aria-label="' + T('Close') + '">✕</button></div>' +
       '<div class="gmBody" id="gmSettingsBody"></div>' +
       '<div class="gmFoot">' +
-      '<button type="button" class="gmBtnBase" id="gmLayoutOpen">Расставить кнопки</button>' +
-      '<button type="button" class="gmBtnBase gmPrimary" id="gmSettingsDone">Готово</button>' +
+      '<button type="button" class="gmBtnBase" id="gmLayoutOpen">' + T('Arrange buttons') + '</button>' +
+      '<button type="button" class="gmBtnBase gmPrimary" id="gmSettingsDone">' + T('Done') + '</button>' +
       '</div></div>';
     document.body.appendChild(settingsEl);
     settingsBodyEl = document.getElementById('gmSettingsBody');
@@ -1200,7 +1222,7 @@
     }
     if (captureBtnEl) {
       captureBtnEl.classList.remove('gmCapturing');
-      captureBtnEl.textContent = 'С клавиатуры';
+      captureBtnEl.textContent = T('From keyboard');
       captureBtnEl = null;
     }
   }
@@ -1209,7 +1231,7 @@
     cancelCapture();
     captureBtnEl = btnEl;
     btnEl.classList.add('gmCapturing');
-    btnEl.textContent = 'Нажмите клавишу…';
+    btnEl.textContent = T('Press a key…');
     captureHandler = function (e) {
       e.preventDefault();
       e.stopPropagation();
@@ -1235,10 +1257,10 @@
 
   function renderLookSection(body) {
     var sec = mk('section', 'gmSec');
-    sec.appendChild(mk('h3', null, 'Управление и обзор'));
+    sec.appendChild(mk('h3', null, T('Controls & camera')));
     var valueEl = mk('span', 'gmRowValue', fmtSens(state.lookSensitivity));
     var row = mk('div', 'gmRow');
-    row.appendChild(mk('span', 'gmRowLabel', 'Чувствительность обзора'));
+    row.appendChild(mk('span', 'gmRowLabel', T('Look sensitivity')));
     row.appendChild(mkRange(0.2, 5, 0.05, state.lookSensitivity, function (val) {
       state.lookSensitivity = numVal(val, 1, 0.2, 5);
       valueEl.textContent = fmtSens(state.lookSensitivity);
@@ -1248,7 +1270,7 @@
     sec.appendChild(row);
 
     var rowInject = mk('div', 'gmRow');
-    rowInject.appendChild(mk('span', 'gmRowLabel', 'Сенсорный ввод вместо мышиных жестов'));
+    rowInject.appendChild(mk('span', 'gmRowLabel', T('Touch input instead of mouse gestures')));
     var injectCheck = mk('label', 'gmCheck');
     var injectInp = document.createElement('input');
     injectInp.type = 'checkbox';
@@ -1263,20 +1285,20 @@
       updateLayerClasses();
     });
 
-    sec.appendChild(mk('p', 'gmNote', 'Жесты работают на всём экране: тап — клик левой кнопкой мыши; тап и удержание — зажатая левая кнопка; удержание с перемещением пальца — перетаскивание курсора с зажатой ЛКМ; три тапа и удержание — правая кнопка мыши; три тапа и удержание с перемещением — перетаскивание с зажатой ПКМ.'));
-    sec.appendChild(mk('p', 'gmNote', 'Быстрый свайп по экрану — обзор камеры: передаётся на ПК как относительное движение мыши, камера крутится без ограничения по краям. Чем выше чувствительность, тем быстрее поворачивается камера.'));
-    sec.appendChild(mk('p', 'gmNote', 'Если курсор на ПК скрыт (например, в игре), тап и удержание нажимают кнопку в текущем положении мыши, не перемещая курсор. Когда курсор виден, тап нажимает кнопку в точку касания.'));
-    sec.appendChild(mk('p', 'gmNote', 'Включите сенсорный ввод, чтобы касания передавались на ПК как настоящие нажатия пальцев (для приложений и игр с поддержкой сенсора). По умолчанию управление — мышиными жестами.'));
+    sec.appendChild(mk('p', 'gmNote', T('Gestures work anywhere on the screen: tap to left-click; touch and hold to hold the left button; hold and move to drag with the left button. Tap three times, holding the last tap, to hold the right button; move while holding to drag with it.')));
+    sec.appendChild(mk('p', 'gmNote', T('Swipe quickly to look around. The swipe is sent to the PC as relative mouse movement, so the camera does not stop at the screen edges. The higher the sensitivity, the faster the camera turns.')));
+    sec.appendChild(mk('p', 'gmNote', T('If the cursor on the PC is hidden (for example, in a game), a tap or a hold presses the button at the current mouse position without moving the cursor. If the cursor is visible, the click lands where you touch.')));
+    sec.appendChild(mk('p', 'gmNote', T('Turn on touch input to send your touches to the PC as real finger touches (for apps and games that support touch). By default, mouse gestures are used.')));
     body.appendChild(sec);
   }
 
   function renderStickSection(body) {
     var sec = mk('section', 'gmSec');
-    sec.appendChild(mk('h3', null, 'Джойстик (WASD по умолчанию)'));
+    sec.appendChild(mk('h3', null, T('Joystick (WASD by default)')));
 
     var sizeVal = mk('span', 'gmRowValue', state.joystick.size + ' px');
     var sizeRow = mk('div', 'gmRow');
-    sizeRow.appendChild(mk('span', 'gmRowLabel', 'Размер'));
+    sizeRow.appendChild(mk('span', 'gmRowLabel', T('Size')));
     sizeRow.appendChild(mkRange(70, 240, 2, state.joystick.size, function (val) {
       state.joystick.size = intVal(val, 130, 70, 240);
       sizeVal.textContent = state.joystick.size + ' px';
@@ -1288,7 +1310,7 @@
 
     var opVal = mk('span', 'gmRowValue', Math.round(state.joystick.opacity * 100) + '%');
     var opRow = mk('div', 'gmRow');
-    opRow.appendChild(mk('span', 'gmRowLabel', 'Прозрачность'));
+    opRow.appendChild(mk('span', 'gmRowLabel', T('Opacity')));
     opRow.appendChild(mkRange(0.15, 1, 0.05, state.joystick.opacity, function (val) {
       state.joystick.opacity = numVal(val, 0.5, 0.15, 1);
       opVal.textContent = Math.round(state.joystick.opacity * 100) + '%';
@@ -1299,15 +1321,15 @@
     sec.appendChild(opRow);
 
     var dirs = [
-      ['up', 'Вверх'],
-      ['down', 'Вниз'],
-      ['left', 'Влево'],
-      ['right', 'Вправо']
+      ['up', T('Up key')],
+      ['down', T('Down key')],
+      ['left', T('Left key')],
+      ['right', T('Right key')]
     ];
     for (var i = 0; i < dirs.length; i++) {
       (function (d) {
         var row = mk('div', 'gmRow');
-        row.appendChild(mk('span', 'gmRowLabel', 'Клавиша «' + d[1] + '»'));
+        row.appendChild(mk('span', 'gmRowLabel', d[1]));
         var sel = document.createElement('select');
         fillJoyKeySelect(sel, state.joystick.keys[d[0]]);
         sel.addEventListener('change', function () {
@@ -1319,25 +1341,25 @@
         sec.appendChild(row);
       })(dirs[i]);
     }
-    sec.appendChild(mk('p', 'gmNote', 'Джойстик находится в левом нижнем углу. Отклонение ручки имитирует нажатие клавиш направления.'));
+    sec.appendChild(mk('p', 'gmNote', T('The joystick is in the bottom left corner. Tilting it presses the direction keys.')));
     body.appendChild(sec);
   }
 
   function renderButtonsSection(body) {
     var sec = mk('section', 'gmSec');
-    sec.appendChild(mk('h3', null, 'Экранные кнопки'));
-    sec.appendChild(mk('p', 'gmNote', 'Удерживайте кнопку на экране, чтобы нажать и удерживать назначенную клавишу. Кнопки можно перетаскивать в режиме расстановки. «Нажать и вести» — при зажатой кнопке свайп пальцем по кнопке вращает камеру с основной чувствительностью обзора.'));
+    sec.appendChild(mk('h3', null, T('On-screen buttons')));
+    sec.appendChild(mk('p', 'gmNote', T('Hold a button on the screen to hold down its key. You can move the buttons in arrange mode. “Hold & drag”: while you hold the button, sliding your finger turns the camera at the look sensitivity set above.')));
 
     if (!state.buttons.length) {
-      sec.appendChild(mk('p', 'gmEmpty', 'Кнопок пока нет. Добавьте первую кнопку.'));
+      sec.appendChild(mk('p', 'gmEmpty', T('No buttons yet. Add your first one.')));
     }
 
     for (var i = 0; i < state.buttons.length; i++) {
       (function (b, index) {
         var card = mk('div', 'gmCard');
         var head = mk('div', 'gmCardHead');
-        head.appendChild(mk('span', 'gmCardTitle', 'Кнопка ' + (index + 1)));
-        var del = mk('button', 'gmBtnBase gmDanger', 'Удалить');
+        head.appendChild(mk('span', 'gmCardTitle', T('Button {n}', { n: index + 1 })));
+        var del = mk('button', 'gmBtnBase gmDanger', T('Delete'));
         del.type = 'button';
         del.addEventListener('click', function () {
           state.buttons.splice(index, 1);
@@ -1349,7 +1371,7 @@
         card.appendChild(head);
 
         var rowL = mk('div', 'gmRow');
-        rowL.appendChild(mk('span', 'gmRowLabel', 'Подпись'));
+        rowL.appendChild(mk('span', 'gmRowLabel', T('Label')));
         var labelInp = document.createElement('input');
         labelInp.type = 'text';
         labelInp.value = b.label || '';
@@ -1364,7 +1386,7 @@
         card.appendChild(rowL);
 
         var rowB = mk('div', 'gmRow');
-        rowB.appendChild(mk('span', 'gmRowLabel', 'Клавиша'));
+        rowB.appendChild(mk('span', 'gmRowLabel', T('Key')));
         var ctrl = mk('div', 'gmKeyCtrl');
         var keySel = document.createElement('select');
         fillBindingSelect(keySel, b.binding);
@@ -1374,7 +1396,7 @@
           renderButtons();
         });
         ctrl.appendChild(keySel);
-        var capBtn = mk('button', 'gmBtnBase gmCapture', 'С клавиатуры');
+        var capBtn = mk('button', 'gmBtnBase gmCapture', T('From keyboard'));
         capBtn.type = 'button';
         capBtn.addEventListener('click', function () {
           startCapture(capBtn, b, keySel);
@@ -1385,7 +1407,7 @@
 
         var sizeVal = mk('span', 'gmRowValue', b.size + ' px');
         var rowS = mk('div', 'gmRow');
-        rowS.appendChild(mk('span', 'gmRowLabel', 'Размер'));
+        rowS.appendChild(mk('span', 'gmRowLabel', T('Size')));
         rowS.appendChild(mkRange(36, 130, 2, b.size, function (val) {
           b.size = intVal(val, 56, 36, 130);
           sizeVal.textContent = b.size + ' px';
@@ -1397,7 +1419,7 @@
 
         var opVal = mk('span', 'gmRowValue', Math.round(b.opacity * 100) + '%');
         var rowO = mk('div', 'gmRow');
-        rowO.appendChild(mk('span', 'gmRowLabel', 'Прозрачность'));
+        rowO.appendChild(mk('span', 'gmRowLabel', T('Opacity')));
         rowO.appendChild(mkRange(0.15, 1, 0.05, b.opacity, function (val) {
           b.opacity = numVal(val, 0.7, 0.1, 1);
           opVal.textContent = Math.round(b.opacity * 100) + '%';
@@ -1408,7 +1430,7 @@
         card.appendChild(rowO);
 
         var rowDL = mk('div', 'gmRow');
-        rowDL.appendChild(mk('span', 'gmRowLabel', 'Нажать и вести'));
+        rowDL.appendChild(mk('span', 'gmRowLabel', T('Hold & drag')));
         var dlCheck = mk('label', 'gmCheck');
         var dlInp = document.createElement('input');
         dlInp.type = 'checkbox';
@@ -1427,17 +1449,17 @@
     }
 
     var actions = mk('div', 'gmActions');
-    var addBtn = mk('button', 'gmBtnBase', '+ Добавить кнопку');
+    var addBtn = mk('button', 'gmBtnBase', T('+ Add button'));
     addBtn.type = 'button';
     addBtn.addEventListener('click', function () {
       if (state.buttons.length >= MAX_BUTTONS) {
-        showToast('Достигнут лимит кнопок: ' + MAX_BUTTONS);
+        showToast(T('Button limit reached: {max}', { max: MAX_BUTTONS }));
         return;
       }
       addNewButton();
     });
     actions.appendChild(addBtn);
-    var layoutBtn = mk('button', 'gmBtnBase', 'Расставить на экране');
+    var layoutBtn = mk('button', 'gmBtnBase', T('Arrange on screen'));
     layoutBtn.type = 'button';
     layoutBtn.addEventListener('click', function () {
       enterLayoutMode();
@@ -1489,11 +1511,11 @@
 
   function renderStreamSection(body) {
     var sec = mk('section', 'gmSec');
-    sec.appendChild(mk('h3', null, 'Поток в игре'));
-    sec.appendChild(mk('p', 'gmNote', 'Параметры действуют только в игровом режиме. После выхода возвращаются обычные настройки потока и буфера.'));
+    sec.appendChild(mk('h3', null, T('Stream in game mode')));
+    sec.appendChild(mk('p', 'gmNote', T('These settings apply only in game mode. Leaving it restores your normal stream and buffer settings.')));
 
     var rowLL = mk('div', 'gmRow');
-    rowLL.appendChild(mk('span', 'gmRowLabel', 'Минимальная задержка'));
+    rowLL.appendChild(mk('span', 'gmRowLabel', T('Lowest latency')));
     var check = mk('label', 'gmCheck');
     var checkInp = document.createElement('input');
     checkInp.type = 'checkbox';
@@ -1509,7 +1531,7 @@
     });
 
     var rowFps = mk('div', 'gmRow');
-    rowFps.appendChild(mk('span', 'gmRowLabel', 'FPS в игре'));
+    rowFps.appendChild(mk('span', 'gmRowLabel', T('FPS')));
     var fpsSel = document.createElement('select');
     var fpsVals = [30, 45, 60, 90, 120];
     for (var fi = 0; fi < fpsVals.length; fi++) {
@@ -1529,16 +1551,16 @@
     sec.appendChild(rowFps);
 
     var rowBr = mk('div', 'gmRow');
-    rowBr.appendChild(mk('span', 'gmRowLabel', 'Битрейт в игре'));
+    rowBr.appendChild(mk('span', 'gmRowLabel', T('Bitrate')));
     var brSel = document.createElement('select');
     var brVals = [2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 30, 50];
     for (var bi = 0; bi < brVals.length; bi++) {
       var bo = document.createElement('option');
       bo.value = String(brVals[bi]);
-      bo.textContent = brVals[bi] + ' Мбит/с';
+      bo.textContent = T('{n} Mbps', { n: brVals[bi] });
       brSel.appendChild(bo);
     }
-    ensureSelectOption(brSel, String(state.stream.bitrate), state.stream.bitrate + ' Мбит/с');
+    ensureSelectOption(brSel, String(state.stream.bitrate), T('{n} Mbps', { n: state.stream.bitrate }));
     brSel.value = String(state.stream.bitrate);
     brSel.addEventListener('change', function () {
       state.stream.bitrate = intVal(brSel.value, 8, 1, 50);
@@ -1549,10 +1571,10 @@
     sec.appendChild(rowBr);
 
     var rowCap = mk('div', 'gmRow');
-    rowCap.appendChild(mk('span', 'gmRowLabel', 'Ограничение разрешения'));
+    rowCap.appendChild(mk('span', 'gmRowLabel', T('Resolution limit')));
     var capSel = document.createElement('select');
     var capOpts = [
-      ['0', 'Оригинал'],
+      ['0', T('Original')],
       ['1280', '720p (1280)'],
       ['1600', '900p (1600)'],
       ['1920', '1080p (1920)'],
@@ -1574,7 +1596,7 @@
     rowCap.appendChild(capSel);
     sec.appendChild(rowCap);
 
-    sec.appendChild(mk('p', 'gmNote', 'Меньше разрешение и битрейт — меньше трафик и задержка. Смена ограничения разрешения переподключает поток (короткая пауза). Минимальная задержка отключает накопление видеобуфера на приёмнике.'));
+    sec.appendChild(mk('p', 'gmNote', T('A lower resolution and bitrate reduce data use and delay. Changing the resolution limit reconnects the stream (a short pause). Lowest latency turns off video buffering on this device.')));
     body.appendChild(sec);
   }
 
@@ -1653,7 +1675,7 @@
 
   function openSettings() {
     if (!active) {
-      showToast('Сначала включите игровой режим');
+      showToast(T('Turn on game mode first'));
       return;
     }
     if (settingsOpen) return;
@@ -1722,7 +1744,7 @@
     var v = getViewer();
     if (!v || !v.prefs || !v.input) {
       if (pendingEnterTimer) return;
-      showToast('Подключение к просмотрщику…');
+      showToast(T('Connecting to the viewer…'));
       var tries = 0;
       pendingEnterTimer = setInterval(function () {
         tries++;
@@ -1734,7 +1756,7 @@
         } else if (tries > 80) {
           clearInterval(pendingEnterTimer);
           pendingEnterTimer = null;
-          showToast('Просмотрщик ещё не готов');
+          showToast(T('The viewer is not ready yet'));
         }
       }, 150);
       return;
@@ -1787,7 +1809,7 @@
     try {
       if (v.stage && v.stage.focus) v.stage.focus({ preventScroll: true });
     } catch (e) { /* ignore */ }
-    showToast('Игровой режим включён');
+    showToast(T('Game mode on'));
   }
 
   function resumePersistedGameMode() {
@@ -1896,7 +1918,7 @@
     savedTouch = null;
     updateLayerClasses();
     androidOverlay(false);
-    showToast('Игровой режим выключен');
+    showToast(T('Game mode off'));
   }
 
   // ------------------------------------------------------------------ кнопка «Назад» Android

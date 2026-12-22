@@ -44,11 +44,14 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -75,8 +78,10 @@ public class MainActivity extends Activity {
     private View failBar;
     private TextView failText;
     private SharedPreferences prefs;
+    private String i18nJs;
     private String settingsJs;
     private String gameJs;
+    private byte[] viewerKo;
     private boolean overlayOpen;
     private boolean injectedForCurrentLoad;
     private String lastError = "";
@@ -196,6 +201,12 @@ public class MainActivity extends Activity {
 
         setContentView(rootLayout);
 
+        // the injected scripts use the language of the app, not the one the page finds
+        String lang = getString(R.string.lang_code);
+        i18nJs = loadAsset("i18n.js");
+        if (i18nJs != null) i18nJs = "window.__trLang=" + JSONObject.quote(lang) + ";\n" + i18nJs;
+        String pack = "ko".equals(lang) ? loadAsset("viewer-ko.json") : null;
+        viewerKo = (pack != null ? pack : "{}").getBytes(StandardCharsets.UTF_8);
         settingsJs = loadAsset("settings-tab.js");
         gameJs = loadAsset("game-mode.js");
 
@@ -533,7 +544,7 @@ public class MainActivity extends Activity {
             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
             startActivity(i);
         } catch (Exception e) {
-            toast("Не удалось открыть ссылку");
+            toast(getString(R.string.link_open_failed));
         }
     }
 
@@ -549,7 +560,7 @@ public class MainActivity extends Activity {
         try {
             startActivityForResult(new Intent(this, ScanActivity.class), REQ_SCAN);
         } catch (Exception e) {
-            toast("Сканер недоступен");
+            toast(getString(R.string.scanner_unavailable));
         }
     }
 
@@ -600,7 +611,7 @@ public class MainActivity extends Activity {
             is.close();
             return bos.toString("UTF-8");
         } catch (Exception e) {
-            Log.e("TailRemote", "Не удалось загрузить " + name, e);
+            Log.e("TailRemote", "asset not loaded: " + name, e);
             return null;
         }
     }
@@ -733,12 +744,28 @@ public class MainActivity extends Activity {
         @Override
         public void onPageFinished(WebView view, String url) {
             super.onPageFinished(view, url);
+            if (i18nJs != null) {
+                view.evaluateJavascript(i18nJs, null);
+            }
             if (settingsJs != null) {
                 view.evaluateJavascript(settingsJs, null);
             }
             if (gameJs != null) {
                 view.evaluateJavascript(gameJs, null);
             }
+        }
+
+        /**
+         * The viewer downloads its Korean texts from dl.tailremote.com. Some networks block that server,
+         * and the page would follow the phone instead of the language chosen in the app: answer from here.
+         */
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            Uri u = request.getUrl();
+            if (!"dl.tailremote.com".equals(u.getHost()) || !"/i18n/ko.json".equals(u.getPath())) return null;
+            return new WebResourceResponse("application/json", "utf-8", 200, "OK",
+                    Collections.singletonMap("Access-Control-Allow-Origin", "*"),
+                    new ByteArrayInputStream(viewerKo));
         }
 
         @Override
@@ -776,7 +803,7 @@ public class MainActivity extends Activity {
             }
             if (cert == null) {
                 handler.cancel();
-                lastError = "SSL: сертификат не извлечён — " + error.getUrl();
+                lastError = getString(R.string.diag_ssl_no_cert, error.getUrl());
                 showFail(getString(R.string.ssl_extract_failed));
                 return;
             }
@@ -785,7 +812,7 @@ public class MainActivity extends Activity {
                 fp = fingerprint(cert);
             } catch (Exception e) {
                 handler.cancel();
-                lastError = "SSL: ошибка вычисления отпечатка — " + error.getUrl();
+                lastError = getString(R.string.diag_ssl_fingerprint, error.getUrl());
                 showFail(getString(R.string.ssl_fingerprint_failed));
                 return;
             }
@@ -802,7 +829,7 @@ public class MainActivity extends Activity {
             } else {
                 // отпечаток сменился — блокируем и предлагаем явное повторное доверие
                 handler.cancel();
-                lastError = "SSL: отпечаток сертификата изменился — " + error.getUrl();
+                lastError = getString(R.string.diag_ssl_changed, error.getUrl());
                 pendingTrustOrigin = origin;
                 pendingTrustFingerprint = fp;
                 showFail(getString(R.string.ssl_changed, host), true);
@@ -813,8 +840,8 @@ public class MainActivity extends Activity {
         public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
             if (request.isForMainFrame()) {
                 lastError = "load error " + error.getErrorCode() + ": " + error.getDescription() + " — " + request.getUrl();
-                showFail("Не удалось загрузить просмотрщик (" + error.getErrorCode() + " " + error.getDescription() + "). "
-                        + "Проверьте адрес: " + request.getUrl());
+                showFail(getString(R.string.fail_load, error.getErrorCode(),
+                        String.valueOf(error.getDescription()), String.valueOf(request.getUrl())));
             }
         }
 
@@ -823,10 +850,9 @@ public class MainActivity extends Activity {
             if (request.isForMainFrame() && errorResponse.getStatusCode() >= 400) {
                 int code = errorResponse.getStatusCode();
                 lastError = "HTTP " + code + " — " + request.getUrl();
-                String hint = code == 401 || code == 403
-                        ? "Требуется токен доступа — добавьте ?token=… к адресу сервера."
-                        : "Проверьте адрес сервера.";
-                showFail("Сервер ответил HTTP " + code + ". " + hint);
+                String hint = getString(code == 401 || code == 403
+                        ? R.string.fail_http_token : R.string.fail_http_address);
+                showFail(getString(R.string.fail_http, code, hint));
             }
         }
 
@@ -910,14 +936,14 @@ public class MainActivity extends Activity {
                 .setNegativeButton(R.string.ssl_cancel, new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         handler.cancel();
-                        lastError = "SSL: пользователь отклонил сертификат — " + host;
+                        lastError = getString(R.string.diag_ssl_rejected, host);
                         showFail(getString(R.string.ssl_rejected));
                     }
                 })
                 .setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
                     @Override public void onCancel(android.content.DialogInterface d) {
                         handler.cancel();
-                        lastError = "SSL: диалог доверия закрыт — " + host;
+                        lastError = getString(R.string.diag_ssl_closed, host);
                         showFail(getString(R.string.ssl_rejected));
                     }
                 })

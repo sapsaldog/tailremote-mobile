@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 한국어 -->
+<resources>
+
+    <!-- Home screen (HomeActivity) -->
+    <string name="app_name">TailRemote</string>
+    <string name="lang_code">ko</string>
+    <string name="setup_hint">https://machine.ts.net:7443</string>
+    <string name="setup_connect">연결</string>
+    <string name="setup_help">Tailscale: https://기기-이름.ts.net:7443\n로컬 네트워크: https://IP-주소:7444\n\n호스트에 토큰이 필요하면 주소에 함께 입력하세요: https://호스트:7444/?token=토큰\n\n주소는 나중에 화면 모서리의 설정 버튼이나 입력란 옆의 QR 스캐너로 바꿀 수 있습니다.</string>
+    <string name="home_recent">최근 연결</string>
+    <string name="home_no_recents">아직 없습니다. 서버에 연결하면 최근 3개까지 여기에 표시됩니다.</string>
+    <string name="recent_remove">최근 연결에서 삭제</string>
+    <string name="home_address">서버 주소</string>
+    <string name="home_bad_url">주소가 올바르지 않습니다. 형식을 확인하세요.</string>
+    <string name="qr_desc">QR 코드 스캔</string>
+    <string name="scanner_unavailable">스캐너를 사용할 수 없습니다</string>
+
+    <!-- My Devices (HomeActivity, DeviceFinder) -->
+    <string name="devices_title">내 기기</string>
+    <string name="devices_refresh">기기 목록 새로고침</string>
+    <string name="devices_looking">기기 검색 중…</string>
+    <string name="devices_empty">아직 찾은 컴퓨터가 없습니다. 주소나 QR 코드로 한 대에 한 번만 연결하면 나머지는 여기에 자동으로 표시됩니다.</string>
+    <string name="devices_unreachable">응답하는 컴퓨터가 없습니다. 이 휴대전화에서 Tailscale이 켜져 있는지 확인하세요.</string>
+    <string name="devices_connect">연결</string>
+    <string name="devices_connect_desc">%1$s에 연결</string>
+    <string name="devices_checking">확인 중…</string>
+    <string name="devices_online">온라인</string>
+    <string name="devices_latency">온라인 · %1$d ms</string>
+    <string name="devices_offline">오프라인</string>
+    <string name="devices_offline_since">오프라인 · %1$s</string>
+    <string name="time_just_now">방금 전</string>
+    <string name="time_min_ago">%1$d분 전</string>
+    <string name="time_hour_ago">%1$d시간 전</string>
+    <string name="time_day_ago">%1$d일 전</string>
+
+    <!-- Language choice (Android 13+) -->
+    <string name="language_title">언어</string>
+    <string name="language_current">언어: %1$s</string>
+    <string name="language_system">시스템 기본값</string>
+
+    <!-- QR scanner (ScanActivity) -->
+    <string name="scan_title">카메라로 QR 코드를 비추세요</string>
+    <string name="scan_focus_hint">화면을 누르면 초점을 맞춥니다</string>
+    <string name="scan_torch">플래시</string>
+    <string name="scan_switch">카메라 전환</string>
+    <string name="scan_cancel">취소</string>
+    <string name="scan_fail">카메라를 켤 수 없습니다. 권한을 확인하세요.</string>
+
+    <!-- Session screen (MainActivity) -->
+    <string name="fail_retry">다시 시도</string>
+    <string name="fail_browser">브라우저</string>
+    <string name="fail_change_server">서버 변경</string>
+    <string name="fail_trust">인증서 신뢰</string>
+    <string name="fail_load">뷰어를 불러올 수 없습니다(%1$d %2$s). 주소를 확인하세요: %3$s</string>
+    <string name="fail_http">서버가 HTTP %1$d 오류로 응답했습니다. %2$s</string>
+    <string name="fail_http_token">접근 토큰이 필요합니다. 서버 주소 끝에 ?token=…을 추가하세요.</string>
+    <string name="fail_http_address">서버 주소를 확인하세요.</string>
+    <string name="connect_bad_url">서버 주소가 올바르지 않습니다</string>
+    <string name="link_open_failed">링크를 열 수 없습니다</string>
+    <string name="download_started">다운로드 중: %1$s</string>
+    <string name="download_manager_missing">다운로드 관리자를 사용할 수 없습니다</string>
+    <string name="download_failed">다운로드를 시작할 수 없습니다</string>
+    <string name="download_no_permission">파일 저장 권한이 없어 다운로드를 시작하지 않았습니다</string>
+    <string name="file_chooser_title">파일 선택</string>
+    <string name="ssl_dialog_title">신뢰할 수 없는 인증서</string>
+    <string name="ssl_dialog_message">서버: %1$s\n\nSHA-256 지문:\n%2$s\n\n이 인증서를 신뢰할까요? 본인의 서버일 때만 승인하세요.</string>
+    <string name="ssl_trust">신뢰</string>
+    <string name="ssl_cancel">취소</string>
+    <string name="ssl_not_enabled">서버 인증서를 신뢰할 수 없습니다. 설정에서 자체 서명 인증서를 허용하거나 서버를 변경하세요.</string>
+    <string name="ssl_extract_failed">서버 인증서를 읽을 수 없어 연결을 차단했습니다.</string>
+    <string name="ssl_fingerprint_failed">인증서 지문을 계산할 수 없어 연결을 차단했습니다.</string>
+    <string name="ssl_changed">서버 인증서가 바뀌어 연결을 차단했습니다(%1$s). 직접 교체한 것이라면 ‘인증서 신뢰’를 누르세요.</string>
+    <string name="ssl_rejected">연결을 취소했습니다. 서버 인증서는 저장하지 않았습니다.</string>
+
+    <!-- Last error, shown under Diagnostics in the settings -->
+    <string name="diag_ssl_no_cert">SSL: 인증서를 읽을 수 없음 — %1$s</string>
+    <string name="diag_ssl_fingerprint">SSL: 지문 계산 실패 — %1$s</string>
+    <string name="diag_ssl_changed">SSL: 인증서 지문이 바뀜 — %1$s</string>
+    <string name="diag_ssl_rejected">SSL: 사용자가 인증서를 거부함 — %1$s</string>
+    <string name="diag_ssl_closed">SSL: 신뢰 확인 창을 닫음 — %1$s</string>
+</resources>

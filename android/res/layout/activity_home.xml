@@ -6,10 +6,14 @@
     android:fillViewport="true">
 
     <LinearLayout
+        android:id="@+id/homeContent"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:paddingStart="@dimen/home_side_padding"
+        android:paddingTop="24dp"
+        android:paddingEnd="@dimen/home_side_padding"
+        android:paddingBottom="24dp">
 
         <ImageView
             android:layout_width="64dp"
@@ -17,7 +21,7 @@
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="28dp"
             android:contentDescription="@string/app_name"
-            android:src="@drawable/ic_launcher" />
+            android:src="@drawable/app_logo" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -29,10 +33,68 @@
             android:textSize="24sp"
             android:textStyle="bold" />
 
+        <!-- My Devices: filled by HomeActivity from DeviceFinder -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/devices_title"
+                android:textAllCaps="true"
+                android:textColor="#A1A1AA"
+                android:textSize="11sp" />
+
+            <ProgressBar
+                android:id="@+id/devicesProgress"
+                style="?android:attr/progressBarStyleSmall"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:layout_marginStart="8dp"
+                android:importantForAccessibility="no"
+                android:visibility="invisible" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <ImageButton
+                android:id="@+id/devicesRefresh"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="-10dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/devices_refresh"
+                android:padding="14dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_refresh" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/devicesHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:lineSpacingExtra="3dp"
+            android:textColor="#A1A1AA"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/devicesList"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
+            android:layout_marginTop="16dp"
             android:text="@string/home_recent"
             android:textAllCaps="true"
             android:textColor="#A1A1AA"
@@ -125,5 +187,19 @@
             android:text="@string/setup_help"
             android:textColor="#71717A"
             android:textSize="12sp" />
+
+        <!-- Language choice: Android 13+ only, hidden by HomeActivity on older versions -->
+        <Button
+            android:id="@+id/languageButton"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="12dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:textAllCaps="false"
+            android:textColor="#A1A1AA"
+            android:textSize="13sp" />
     </LinearLayout>
 </ScrollView>
