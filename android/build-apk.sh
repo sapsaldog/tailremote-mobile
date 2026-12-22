@@ -20,8 +20,10 @@
 # build does not install over a published release. To sign with another key, set
 #   KEYSTORE=/path/to/file KEYSTORE_PASS=... KEY_ALIAS=... [KEY_PASS=...]
 #
-# Tests: every tests/*Test.java with a main() runs on the JVM, then tests/i18n-check.js if Node.js
-# is installed. Tests that need a working org.json get Android's own one: from ORG_JSON_JAR, from the
+# The scripts that the app adds to the viewer come from ../shared, the iPhone app uses the same ones.
+#
+# Tests: every tests/*Test.java with a main() runs on the JVM, then ../shared/tests/i18n-check.js if
+# Node.js is installed. Tests that need a working org.json get Android's own one: from ORG_JSON_JAR, from the
 # SDK package "sources;android-NN", or from android-json-*.jar in the local Maven or Gradle cache.
 
 set -euo pipefail
@@ -30,6 +32,7 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 step() { echo "[$1] $2"; }
 
 PROJ="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SHARED="$PROJ/../shared"
 API=34
 BUILD_TOOLS=34.0.0
 MIN_API=26
@@ -111,7 +114,8 @@ KEY_ALIAS="${KEY_ALIAS:-androiddebugkey}"
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/tailremote-build.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
-mkdir -p "$WORK/gen" "$WORK/classes" "$WORK/test-classes" "$WORK/json-classes" "$WORK/dex"
+mkdir -p "$WORK/gen" "$WORK/classes" "$WORK/test-classes" "$WORK/json-classes" "$WORK/dex" "$WORK/assets"
+cp -R "$PROJ/assets/." "$SHARED"/*.js "$SHARED"/*.json "$WORK/assets/"
 
 # ---------------------------------------------------------------- resources
 
@@ -121,8 +125,7 @@ step 1/9 "aapt2 compile (all res/ folders)"
 step 2/9 "aapt2 link ($VERSION, code $VERSION_CODE)"
 LINK_ARGS=(-o "$WORK/app.apk" -I "$ANDROID_JAR" --manifest "$PROJ/AndroidManifest.xml"
     --version-name "$VERSION" --version-code "$VERSION_CODE" --replace-version
-    --java "$WORK/gen")
-if [ -d "$PROJ/assets" ]; then LINK_ARGS+=(-A "$PROJ/assets"); fi
+    --java "$WORK/gen" -A "$WORK/assets")
 if [ "$DEBUGGABLE" = 1 ]; then LINK_ARGS+=(--debug-mode); fi
 "$BT/aapt2" link "${LINK_ARGS[@]}" "$WORK/res.zip"
 
@@ -205,12 +208,10 @@ if [ -d "$PROJ/tests" ]; then
     fi
 fi
 
-if [ -f "$PROJ/tests/i18n-check.js" ]; then
-    if command -v node >/dev/null 2>&1; then
-        (cd "$PROJ" && node tests/i18n-check.js) || die "i18n-check failed"
-    else
-        echo "SKIPPED: tests/i18n-check.js (Node.js is not installed)" >&2
-    fi
+if command -v node >/dev/null 2>&1; then
+    node "$SHARED/tests/i18n-check.js" || die "i18n-check failed"
+else
+    echo "SKIPPED: shared/tests/i18n-check.js (Node.js is not installed)" >&2
 fi
 
 # ---------------------------------------------------------------- package

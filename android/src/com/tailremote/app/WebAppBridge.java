@@ -27,6 +27,7 @@ public class WebAppBridge {
             o.put("keepScreenOn", activity.getKeepScreenOn());
             o.put("ignoreSslErrors", activity.getIgnoreSslErrors());
             o.put("version", activity.getVersionName());
+            o.put("platform", "Android");
             return o.toString();
         } catch (Exception e) {
             return "{}";

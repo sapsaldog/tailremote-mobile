@@ -38,6 +38,8 @@ if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path "$stage\build" | Out-Null
 Copy-Item "$proj\res" "$stage\res" -Recurse
 Copy-Item "$proj\assets" "$stage\assets" -Recurse
+# scripts that both apps add to the viewer
+Copy-Item "$proj\..\shared\*.js", "$proj\..\shared\*.json" "$stage\assets"
 Copy-Item "$proj\src" "$stage\src" -Recurse
 Copy-Item "$proj\AndroidManifest.xml" "$stage\AndroidManifest.xml"
 # версия в staged-манифесте (-Version/-VersionCode заменяют значения исходного манифеста)

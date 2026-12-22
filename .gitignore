@@ -1,4 +1,4 @@
-﻿Thumbs.db
+Thumbs.db
 .DS_Store
 __pycache__/
 android/build/
@@ -7,3 +7,9 @@ android/build/
 *.keystore
 *.jks
 *.p12
+*.ipa
+*.mobileprovision
+ios/build/
+ios/Local.xcconfig
+xcuserdata/
+*.xcuserstate

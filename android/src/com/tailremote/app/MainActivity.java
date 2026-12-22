@@ -280,7 +280,7 @@ public class MainActivity extends Activity {
                 handleDownload(url, userAgent, contentDisposition, mimeType);
             }
         });
-        wv.addJavascriptInterface(new WebAppBridge(this), "Android");
+        wv.addJavascriptInterface(new WebAppBridge(this), "TailRemoteApp");
         wv.setWebViewClient(new ViewerClient());
         wv.setWebChromeClient(new ViewerChromeClient());
         return wv;
