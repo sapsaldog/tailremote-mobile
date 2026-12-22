@@ -14,7 +14,7 @@ The changes are in the Android app. The source of the Windows host is the same a
 - **My Devices:** the home screen lists the computers on your Tailscale network that run TailRemote, each with its status and a Connect button. Saved servers, the address field and the QR scanner work as before.
 - **Icon:** the official TailRemote icon.
 - **Build script** for macOS and Linux.
-- **No ready-made APK or EXE files:** they were removed from the repository. You [build them from source](#build).
+- **Signing key:** the key of the original APK is public in its repository, so anyone can sign an update with it. The [releases](https://github.com/sapsaldog/tailremote-custom/releases) here are signed with a private key.
 
 ### How My Devices finds computers
 
@@ -43,9 +43,10 @@ The host is the program that runs on the computer you connect to.
 
 ### Android
 
-1. [Build the APK](#build) and install it. It installs over version 1.1 of the original app and keeps the saved servers. Version 1.0 was signed with a different key, so uninstall that one first.
-2. Turn on Tailscale on the phone and open TailRemote.
-3. Tap **Connect** next to a computer. You can also type an address or scan the QR code that the host shows:
+1. If Hamalekk's original app is on the phone, uninstall it first. It is signed with a different key, so Android does not update it. Its saved servers are lost.
+2. Download the APK from the [latest release](https://github.com/sapsaldog/tailremote-custom/releases/latest) and open it on the phone (Android 8 or newer). Allow installation from unknown sources if the system asks. Later releases update the app in place.
+3. Turn on Tailscale on the phone and open TailRemote.
+4. Tap **Connect** next to a computer. You can also type an address or scan the QR code that the host shows:
    - Tailscale: `https://machine-name.ts.net:7443`
    - Local network: `https://ip-address:7444`
 
@@ -65,15 +66,15 @@ You need this only for game mode and for the FPS and bitrate settings.
 
 ```bash
 cd android
-./build-apk.sh --version 1.1-sapsaldog.1 --version-code 1001
-# → android/build/TailRemote-1.1-sapsaldog.1.apk
+./build-apk.sh
+# → android/build/TailRemote-1.1-sapsaldog.2.apk
 ```
 
 **Android, on Windows:** `android\build-apk.ps1` from the original version. It has not been tested with this fork.
 
 **Windows host:** see [pc/README.md](pc/README.md#build-from-source).
 
-The APK is signed with `android/debug.keystore`. That key is public, so anybody can sign an APK with it. Use your own key for builds you give to others.
+Your build is signed with your computer's own Android debug key, so it does not install over a release from here. Uninstall the release first. [android/README.md](android/README.md#build-from-source) explains how to use another key.
 
 ## What Hamalekk's version changed
 
@@ -90,3 +91,4 @@ Compared with the official TailRemote 2.3.2. Details are in [`android/README.md`
 - TailRemote is © LewisOrton, **AGPL-3.0**. `pc/src/` is a derivative work under the same licence, see [LICENSE](LICENSE). The app icon and the Korean texts of the viewer also come from TailRemote.
 - The Android wrapper (`android/`) may be used freely. When you distribute it, keep the AGPL terms of the viewer in mind.
 - QR decoder: ZXing core, Apache License 2.0.
+- The licence texts are in [`android/assets/licenses/`](android/assets/licenses) and inside the APK.

@@ -4,3 +4,6 @@ __pycache__/
 android/build/
 *.apk
 *.exe
+*.keystore
+*.jks
+*.p12

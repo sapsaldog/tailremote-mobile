@@ -78,10 +78,10 @@
 
 ## 설치
 
-저장소에 완성된 APK는 없습니다. [직접 빌드](#소스에서-빌드)해서 폰으로 옮기세요.
+[최신 릴리스](https://github.com/sapsaldog/tailremote-custom/releases/latest)에서 APK를 내려받거나 [직접 빌드](#소스에서-빌드)하세요. 폰은 Android 8 이상이어야 합니다.
 
 1. 시스템이 물어보면 알 수 없는 출처의 앱 설치를 허용합니다.
-2. 1.0은 서명 키가 달라서 먼저 삭제해야 합니다. 원본 1.1을 포함해 `debug.keystore`로 서명한 버전은 그대로 업데이트됩니다.
+2. 안드로이드는 새 APK의 서명 키가 같을 때만 앱을 업데이트합니다. 릴리스끼리는 그대로 업데이트됩니다. 원본 앱(1.0, 1.1)이나 직접 빌드한 앱이 깔려 있으면 먼저 삭제한 뒤 릴리스를 설치하세요. 저장된 서버도 함께 지워집니다.
 3. TailRemote를 열고 연결합니다.
    - 내 기기에서 고르기
    - Tailscale: `https://기기-이름.ts.net:7443`
@@ -103,20 +103,20 @@ JDK 17 이상과 Android SDK 패키지 `platforms;android-34`, `build-tools;34.0
 **macOS·Linux:**
 
 ```bash
-./build-apk.sh --version 1.1-sapsaldog.1 --version-code 1001
-# → build/TailRemote-1.1-sapsaldog.1.apk
+./build-apk.sh
+# → build/TailRemote-1.1-sapsaldog.2.apk
 ```
 
-`./build-apk.sh --help`에 `--debuggable`, 본인 키로 서명하기 등 모든 옵션이 나옵니다.
+버전은 `AndroidManifest.xml`에서 가져오며 `--version`과 `--version-code`로 바꿀 수 있습니다. 모든 옵션은 `./build-apk.sh --help`에 나옵니다.
 
 **Windows** (원본에 있던 스크립트이며 이 포크에서는 시험하지 않았습니다. `%LOCALAPPDATA%\TailRemoteBuild`에 도구가 있어야 합니다):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File android\build-apk.ps1 -Version 1.1-sapsaldog.1 -VersionCode 1001
+powershell -ExecutionPolicy Bypass -File android\build-apk.ps1 -Version 1.1-sapsaldog.2 -VersionCode 1002
 ```
 
 - 버전 코드는 새 버전마다 커져야 합니다.
-- **서명 키:** 이 폴더의 `debug.keystore`(별칭 `androiddebugkey`, 비밀번호 `android`)입니다. 공개된 키이며 직접 설치하는 빌드에만 씁니다. 이 키로 서명한 버전끼리는 그대로 업데이트됩니다.
+- **서명 키:** 두 스크립트 모두 그 컴퓨터의 안드로이드 디버그 키(홈 폴더의 `.android/debug.keystore`)를 쓰고, 없으면 새로 만듭니다. 다른 키로 서명하려면 `build-apk.sh`에 `KEYSTORE`, `KEYSTORE_PASS`, `KEY_ALIAS`를 지정하세요. 그 키는 저장소 밖에 두고 꼭 백업하세요. 키를 잃어버리면 다른 사람이 설치한 앱을 업데이트할 수 없습니다.
 - 스크립트가 테스트를 먼저 돌리고 서명도 확인합니다. 테스트가 실패하면 빌드를 멈춥니다.
 - R8/ProGuard는 일부러 쓰지 않았습니다. `@JavascriptInterface` 브리지와 ZXing에 별도 규칙이 필요하고, 공개 저장소라 숨길 것도 없습니다.
 
@@ -127,8 +127,8 @@ android/
 ├── AndroidManifest.xml
 ├── build-apk.sh                   # macOS·Linux 빌드
 ├── build-apk.ps1                  # Windows 빌드
-├── debug.keystore                 # 공개된 서명 키
 ├── assets/
+│   ├── licenses/                  # TailRemote와 ZXing의 라이선스 원문
 │   ├── i18n.js                    # 주입하는 스크립트의 문구: 영어, 한국어, 러시아어
 │   ├── viewer-ko.json             # TailRemote 뷰어의 한국어 문구
 │   ├── settings-tab.js            # 스트림 위에 뜨는 설정
@@ -149,4 +149,5 @@ android/
 
 - TailRemote 웹 뷰어, 뷰어의 한국어 문구, 앱 아이콘: © LewisOrton, **AGPL-3.0**, <https://github.com/LewisOrton/tailremote>.
 - QR 디코더: ZXing core, Apache License 2.0.
+- 라이선스 원문은 `assets/licenses/`와 APK 안에 있습니다.
 - 이 폴더의 래퍼는 자유롭게 써도 됩니다. 배포할 때는 뷰어에 적용되는 AGPL 조건을 지켜야 합니다.

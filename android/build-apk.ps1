@@ -8,8 +8,8 @@
 # Версионирование: -Version <x.y> -VersionCode <n> — versionName/versionCode
 # зашиваются в манифест сборки, итоговый файл TailRemote-<Version>.apk.
 # Пример релиза 1.1:  .\build-apk.ps1 -Version 1.1 -VersionCode 2
-# Подпись: стабильный android/debug.keystore (в репозитории) — пересборки
-# подписываются тем же ключом, обновление 1.0 -> 1.1 ставится поверх без удаления.
+# Подпись: debug-ключ этого компьютера (%USERPROFILE%\.android\debug.keystore, создаётся
+# при первой сборке). Поверх релиза с другим ключом такая сборка не ставится.
 [CmdletBinding()]
 param(
     [string]$Version = '1.0',
@@ -40,7 +40,7 @@ Copy-Item "$proj\res" "$stage\res" -Recurse
 Copy-Item "$proj\assets" "$stage\assets" -Recurse
 Copy-Item "$proj\src" "$stage\src" -Recurse
 Copy-Item "$proj\AndroidManifest.xml" "$stage\AndroidManifest.xml"
-# версия в staged-манифесте (исходник остаётся 1.0; -Version/-VersionCode переопределяют)
+# версия в staged-манифесте (-Version/-VersionCode заменяют значения исходного манифеста)
 $manifest = [System.IO.File]::ReadAllText("$stage\AndroidManifest.xml")
 $manifest = $manifest -replace 'android:versionCode="\d+"', ('android:versionCode="' + $VersionCode + '"')
 $manifest = $manifest -replace 'android:versionName="[^"]*"', ('android:versionName="' + $Version + '"')
@@ -48,7 +48,8 @@ $manifest = $manifest -replace 'android:versionName="[^"]*"', ('android:versionN
 if (Test-Path "$proj\tests") { Copy-Item "$proj\tests" "$stage\tests" -Recurse }
 if (Test-Path "$proj\libs") { Copy-Item "$proj\libs" "$stage\libs" -Recurse }
 $ks = "$stage\debug.keystore"
-if (Test-Path "$proj\debug.keystore") { Copy-Item "$proj\debug.keystore" $ks }
+$debugKey = "$env:USERPROFILE\.android\debug.keystore"
+if (Test-Path $debugKey) { Copy-Item $debugKey $ks }
 
 $build = "$stage\build"
 New-Item -ItemType Directory -Force -Path "$build\obj", "$build\classes", "$build\dex", "$build\gen" | Out-Null
@@ -133,8 +134,12 @@ $ErrorActionPreference = 'Stop'
 if ($signOut) { $signOut | ForEach-Object { "$_" } }
 if ($signCode -ne 0) { throw 'apksigner failed' }
 
-# persist keystore + APK back to project (PowerShell handles unicode paths fine)
-Copy-Item $ks "$proj\debug.keystore" -Force
+# keep a new debug key for the next build, copy the APK back to the project
+# (PowerShell handles unicode paths fine)
+if (!(Test-Path $debugKey)) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $debugKey) | Out-Null
+    Copy-Item $ks $debugKey
+}
 $final = Join-Path $proj "TailRemote-$Version.apk"
 if (Test-Path $final) { Remove-Item $final -Force }
 Copy-Item $finalStage $final -Force

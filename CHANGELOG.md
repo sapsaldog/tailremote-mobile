@@ -3,6 +3,27 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Entries up to 1.1 come from the original version and are in Russian. / 1.1까지는 원본의 기록이라 러시아어입니다.
 
+## [1.1-sapsaldog.2] — 2026-12-22
+
+The first release with a ready-made APK. The app itself works like 1.1-sapsaldog.1. / APK를 배포하는 첫 릴리스입니다.
+앱의 기능은 1.1-sapsaldog.1과 같습니다.
+
+### Changed / 변경
+
+- Releases are signed with a private key. The original app and 1.1-sapsaldog.1 have a different key, so uninstall them
+  first. / 릴리스를 공개하지 않은 키로 서명합니다. 원본 앱과 1.1-sapsaldog.1은 키가 달라서 먼저 삭제해야 합니다.
+- The build scripts sign with the computer's own Android debug key unless you set another one. / 빌드 스크립트는 따로
+  정하지 않으면 그 컴퓨터의 안드로이드 디버그 키로 서명합니다.
+
+### Added / 추가
+
+- The licence texts of TailRemote and ZXing, also inside the APK (`android/assets/licenses/`). / TailRemote와 ZXing의
+  라이선스 원문. APK 안에도 들어 있습니다.
+
+### Removed / 삭제
+
+- The public signing key `android/debug.keystore`. / 저장소에 공개돼 있던 서명 키.
+
 ## [1.1-sapsaldog.1] — 2026-12-22
 
 Fork of 1.1 (sapsaldog/tailremote-custom). The changes are in the Android app; the source of the Windows host is the

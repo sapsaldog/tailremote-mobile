@@ -3,7 +3,7 @@
 # Same steps as build-apk.ps1 (the Windows version).
 #
 #   ./build-apk.sh                                      version from AndroidManifest.xml
-#   ./build-apk.sh --version 1.2 --version-code 3
+#   ./build-apk.sh --version 1.2 --version-code 2000
 #   ./build-apk.sh --debuggable                         test build, WebView inspection on
 #
 # Options:
@@ -15,9 +15,9 @@
 # Needs a JDK (17 or newer) and the Android SDK packages "platforms;android-34" and
 # "build-tools;34.0.0". Found through ANDROID_HOME and JAVA_HOME, or in their usual places.
 #
-# Signing: by default the key in this repository (debug.keystore), the same one the published
-# APKs are signed with, so a new build installs over them as an update. That key is public.
-# To sign with your own key, set
+# Signing: by default this computer's own Android debug key, ~/.android/debug.keystore. It is made
+# if it does not exist. Android updates an app only when the new APK has the same key, so your own
+# build does not install over a published release. To sign with another key, set
 #   KEYSTORE=/path/to/file KEYSTORE_PASS=... KEY_ALIAS=... [KEY_PASS=...]
 #
 # Tests: every tests/*Test.java with a main() runs on the JVM, then tests/i18n-check.js if Node.js
@@ -91,11 +91,19 @@ case "$VERSION_CODE" in ''|*[!0-9]*) die "bad version code: '$VERSION_CODE'" ;; 
 
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
-# The APKs next to this script are published releases, a build must not replace them.
-[ "$OUT" != "$PROJ" ] || die "--out must not be $PROJ"
 if [ "$DEBUGGABLE" = 1 ]; then APK="$OUT/TailRemote-$VERSION-debug.apk"; else APK="$OUT/TailRemote-$VERSION.apk"; fi
 
-KEYSTORE="${KEYSTORE:-$PROJ/debug.keystore}"
+if [ -z "${KEYSTORE:-}" ]; then
+    KEYSTORE="$HOME/.android/debug.keystore"
+    if [ ! -f "$KEYSTORE" ]; then
+        # Same name, password and alias as the key that Android's own tools make.
+        mkdir -p "$HOME/.android"
+        "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$KEYSTORE" -alias androiddebugkey \
+            -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1 || die "could not create $KEYSTORE"
+        echo "Created $KEYSTORE"
+    fi
+fi
 [ -f "$KEYSTORE" ] || die "signing key not found: $KEYSTORE"
 export TR_KS_PASS="${KEYSTORE_PASS:-android}"
 export TR_KEY_PASS="${KEY_PASS:-$TR_KS_PASS}"

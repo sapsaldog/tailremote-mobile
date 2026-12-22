@@ -78,10 +78,10 @@ The Back button closes the settings or the arrange mode. The settings are stored
 
 ## Install
 
-There is no ready-made APK in this repository. [Build it](#build-from-source) and copy it to the phone.
+Download the APK from the [latest release](https://github.com/sapsaldog/tailremote-custom/releases/latest) or [build it](#build-from-source). The phone needs Android 8 or newer.
 
 1. Allow installation from unknown sources if the system asks.
-2. Version 1.0 was signed with a different key: uninstall it first. Builds signed with `debug.keystore`, including the original 1.1, are updated in place.
+2. Android updates an app only when the new APK is signed with the same key. Releases update each other in place. Before you install a release, uninstall the original app (1.0 or 1.1) or a build of your own; the saved servers are lost.
 3. Open TailRemote and connect:
    - from My Devices,
    - Tailscale: `https://machine-name.ts.net:7443`
@@ -103,20 +103,20 @@ You need a JDK (17 or newer) and the Android SDK packages `platforms;android-34`
 **macOS or Linux:**
 
 ```bash
-./build-apk.sh --version 1.1-sapsaldog.1 --version-code 1001
-# → build/TailRemote-1.1-sapsaldog.1.apk
+./build-apk.sh
+# → build/TailRemote-1.1-sapsaldog.2.apk
 ```
 
-`./build-apk.sh --help` lists the options, including `--debuggable` and signing with your own key.
+The version comes from `AndroidManifest.xml`; `--version` and `--version-code` replace it. `./build-apk.sh --help` lists all options.
 
 **Windows** (script of the original version, not tested with this fork; needs the tools in `%LOCALAPPDATA%\TailRemoteBuild`):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File android\build-apk.ps1 -Version 1.1-sapsaldog.1 -VersionCode 1001
+powershell -ExecutionPolicy Bypass -File android\build-apk.ps1 -Version 1.1-sapsaldog.2 -VersionCode 1002
 ```
 
 - The version code must grow with every release.
-- **Signing key:** `debug.keystore` in this folder (alias `androiddebugkey`, password `android`). It is public and meant only for sideloaded builds. Everything signed with it can be updated in place.
+- **Signing key:** both scripts use your computer's own Android debug key (`.android/debug.keystore` in your home folder) and make one if it does not exist. To sign with another key, set `KEYSTORE`, `KEYSTORE_PASS` and `KEY_ALIAS` for `build-apk.sh`. Keep that key outside the repository and back it up: without it, you cannot update an app that others have installed.
 - The scripts verify the signature and run the tests first. A failing test stops the build.
 - R8/ProGuard is left out on purpose. It would need its own rules for the `@JavascriptInterface` bridge and ZXing, and there is nothing to hide in an open repository.
 
@@ -127,8 +127,8 @@ android/
 ├── AndroidManifest.xml
 ├── build-apk.sh                   # build on macOS and Linux
 ├── build-apk.ps1                  # build on Windows
-├── debug.keystore                 # public signing key
 ├── assets/
+│   ├── licenses/                  # licence texts of TailRemote and ZXing
 │   ├── i18n.js                    # texts of the injected scripts: English, Korean, Russian
 │   ├── viewer-ko.json             # Korean texts of the TailRemote viewer
 │   ├── settings-tab.js            # settings on top of the stream
@@ -149,4 +149,5 @@ android/
 
 - TailRemote web viewer, its Korean texts and the app icon: © LewisOrton, **AGPL-3.0**, <https://github.com/LewisOrton/tailremote>.
 - QR decoder: ZXing core, Apache License 2.0.
+- The licence texts are in `assets/licenses/` and inside the APK.
 - The wrapper in this folder may be used freely. When you distribute it, keep the AGPL terms of the viewer in mind.

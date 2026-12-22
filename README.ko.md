@@ -14,7 +14,7 @@ Tailscale 네트워크에서 쓰는 원격 데스크톱 [TailRemote](https://git
 - **내 기기:** Tailscale 네트워크에서 TailRemote가 켜진 컴퓨터를 첫 화면에 보여 줍니다. 기기마다 상태와 연결 버튼이 있습니다. 저장된 서버, 주소 입력, QR 스캔은 그대로입니다.
 - **아이콘:** 공식 TailRemote 아이콘을 씁니다.
 - **빌드 스크립트:** macOS와 Linux용을 추가했습니다.
-- **완성된 APK·EXE 없음:** 저장소에 있던 파일은 뺐습니다. [소스에서 빌드](#빌드)하면 됩니다.
+- **서명 키:** 원본 APK의 서명 키는 저장소에 공개돼 있어서 누구나 그 키로 업데이트를 만들 수 있습니다. 이 포크의 [릴리스](https://github.com/sapsaldog/tailremote-custom/releases)는 공개하지 않은 키로 서명합니다.
 
 ### 내 기기 목록이 채워지는 방식
 
@@ -43,9 +43,10 @@ Tailscale 네트워크에서 쓰는 원격 데스크톱 [TailRemote](https://git
 
 ### 안드로이드
 
-1. [APK를 빌드](#빌드)해서 설치합니다. 원본 1.1 위에 그대로 업데이트되고 저장된 서버도 남습니다. 1.0은 서명 키가 달라서 먼저 삭제해야 합니다.
-2. 폰에서 Tailscale을 켜고 TailRemote를 엽니다.
-3. 컴퓨터 옆의 **연결**을 누릅니다. 주소를 직접 입력하거나 호스트에 표시된 QR 코드를 스캔해도 됩니다.
+1. Hamalekk의 원본 앱이 깔려 있으면 먼저 삭제합니다. 서명 키가 달라서 그 위에 업데이트되지 않습니다. 저장된 서버도 함께 지워집니다.
+2. [최신 릴리스](https://github.com/sapsaldog/tailremote-custom/releases/latest)에서 APK를 내려받아 폰에서 엽니다(Android 8 이상). 시스템이 물어보면 알 수 없는 출처의 앱 설치를 허용하세요. 그다음 릴리스부터는 그대로 업데이트됩니다.
+3. 폰에서 Tailscale을 켜고 TailRemote를 엽니다.
+4. 컴퓨터 옆의 **연결**을 누릅니다. 주소를 직접 입력하거나 호스트에 표시된 QR 코드를 스캔해도 됩니다.
    - Tailscale: `https://기기-이름.ts.net:7443`
    - 로컬 네트워크: `https://IP-주소:7444`
 
@@ -65,15 +66,15 @@ Tailscale 네트워크에서 쓰는 원격 데스크톱 [TailRemote](https://git
 
 ```bash
 cd android
-./build-apk.sh --version 1.1-sapsaldog.1 --version-code 1001
-# → android/build/TailRemote-1.1-sapsaldog.1.apk
+./build-apk.sh
+# → android/build/TailRemote-1.1-sapsaldog.2.apk
 ```
 
 **안드로이드 앱, Windows에서:** 원본에 있던 `android\build-apk.ps1`을 씁니다. 이 포크에서는 아직 시험해 보지 않았습니다.
 
 **Windows 호스트:** [pc/README.ko.md](pc/README.ko.md#소스에서-빌드)를 보세요.
 
-APK는 `android/debug.keystore`로 서명합니다. 공개된 키라서 누구나 이 키로 APK에 서명할 수 있습니다. 남에게 나눠 줄 빌드에는 본인 키를 쓰세요.
+직접 빌드한 APK는 그 컴퓨터의 안드로이드 디버그 키로 서명되므로 이 저장소의 릴리스 위에는 설치되지 않습니다. 릴리스를 먼저 삭제하세요. 다른 키로 서명하는 방법은 [android/README.ko.md](android/README.ko.md#소스에서-빌드)에 있습니다.
 
 ## Hamalekk 버전에서 바뀐 것
 
@@ -90,3 +91,4 @@ APK는 `android/debug.keystore`로 서명합니다. 공개된 키라서 누구�
 - TailRemote: © LewisOrton, **AGPL-3.0**. `pc/src/`는 같은 라이선스를 따르는 2차 저작물입니다([LICENSE](LICENSE)). 앱 아이콘과 뷰어의 한국어 문구도 TailRemote에서 가져왔습니다.
 - 안드로이드 래퍼(`android/`)는 자유롭게 써도 됩니다. 배포할 때는 뷰어에 적용되는 AGPL 조건을 지켜야 합니다.
 - QR 디코더: ZXing core, Apache License 2.0.
+- 라이선스 원문은 [`android/assets/licenses/`](android/assets/licenses)와 APK 안에 있습니다.
