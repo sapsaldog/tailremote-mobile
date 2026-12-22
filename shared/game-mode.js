@@ -1,21 +1,27 @@
+/*
+ * TailRemote apps — game mode: a joystick, buttons and gestures over the picture, which press keys
+ * and move the mouse on the computer. host-input.js sends that to the official host.
+ *
+ * A finger on the picture does one of two things; the round button under the gamepad switches:
+ *   cursor  the pointer follows the finger, a tap clicks there, a finger that rests holds the left
+ *           button; two fingers: a tap is a right click, moving scrolls
+ *   camera  moving the finger turns the camera, a tap clicks
+ */
 (function () {
   'use strict';
 
-  if (window.__trGameModeInstalled) return;
+  var host = window.__trHostInput;
+  if (window.__trGameModeInstalled || !host) return;
   window.__trGameModeInstalled = true;
 
   var STORAGE_KEY = 'tailremote.gameMode.v1';
-  var SESSION_KEY = 'tailremote.gameMode.session.v1';
   var MAX_BUTTONS = 20;
   var LONG_PRESS_MS = 500;
-  // Жесты всего экрана: тап — клик ЛКМ; удержание — зажатый ЛКМ; удержание + движение —
-  // перетаскивание с ЛКМ; серия тапов + удержание — ПКМ (с движением — перетаскивание с ПКМ);
-  // быстрый свайп — обзор (относительное движение мыши).
-  var GESTURE_SLOP = 12;            // px: порог отличия свайпа от тапа/удержания
-  var GESTURE_TAP_MS = 260;         // мс: максимальная длительность тапа
-  var GESTURE_HOLD_MS = 380;        // мс: нажатие до зажатия кнопки
-  var GESTURE_TAP_WINDOW_MS = 450;  // мс: окно между тапами для серии (3 тапа + удержание)
-  var LOOK_SENS_SCALE = 2.5;        // обзор: база чувствительности ×5 (было 0.5) — камера быстрее; ползунок в настройках не изменён
+  var GESTURE_SLOP = 10;            // px: a finger that moves less is still tapping
+  var GESTURE_HOLD_MS = 380;        // a finger that rests this long holds the left button
+  var GESTURE_TAP_MS = 300;         // camera: a finger that rests longer does not click
+  var MIN_PRESS_MS = 50;            // games look at the keys once per frame and could miss a shorter press
+  var LOOK_SENS_SCALE = 2.5;        // points on the computer's screen per pixel of the finger, at sensitivity 1
 
   // ------------------------------------------------------------------ утилиты
 
@@ -42,12 +48,6 @@
     var n = Number(v);
     if (!isFinite(n)) return fallback;
     return clamp(Math.round(n), lo, hi);
-  }
-
-  function normCap(v) {
-    var n = Number(v);
-    if (!isFinite(n) || n <= 0) return 0;
-    return clamp(Math.round(n), 640, 3840);
   }
 
   function mk(tag, cls, text) {
@@ -236,9 +236,9 @@
 
   function defaultState() {
     return {
-      version: 2,
+      version: 3,
+      aim: 'cursor', // or 'camera'
       lookSensitivity: 1,
-      touchInject: false,
       joystick: {
         size: 130,
         opacity: 0.5,
@@ -248,9 +248,10 @@
         { id: 'b1', label: T('Left click'), binding: 'mouse:0', x: 0.82, y: 0.38, size: 60, opacity: 0.7, dragLook: false },
         { id: 'b2', label: T('Jump'), binding: 'key:Space', x: 0.86, y: 0.80, size: 60, opacity: 0.7, dragLook: false },
         { id: 'b3', label: 'E', binding: 'key:KeyE', x: 0.72, y: 0.65, size: 54, opacity: 0.65, dragLook: false },
-        { id: 'b4', label: 'R', binding: 'key:KeyR', x: 0.72, y: 0.86, size: 54, opacity: 0.65, dragLook: false }
-      ],
-      stream: { lowLatency: true, fps: 60, bitrate: 8, resolutionCap: 1280 }
+        { id: 'b4', label: 'R', binding: 'key:KeyR', x: 0.72, y: 0.86, size: 54, opacity: 0.65, dragLook: false },
+        { id: 'b5', label: T('Right click'), binding: 'mouse:2', x: 0.66, y: 0.46, size: 60, opacity: 0.7, dragLook: false },
+        { id: 'b6', label: 'Esc', binding: 'key:Escape', x: 0.09, y: 0.12, size: 46, opacity: 0.6, dragLook: false }
+      ]
     };
   }
 
@@ -268,8 +269,7 @@
       if (!d || typeof d !== 'object') return st;
 
       st.lookSensitivity = numVal(d.lookSensitivity, 1, 0.2, 5);
-      if (Number(d.version) >= 2) st.touchInject = d.touchInject === true;
-      else st.touchInject = false; // миграция: старый режим по умолчанию — сенсорная инъекция
+      if (d.aim === 'camera') st.aim = 'camera';
 
       if (d.joystick && typeof d.joystick === 'object') {
         st.joystick.size = intVal(d.joystick.size, 130, 70, 240);
@@ -311,13 +311,6 @@
         }
         st.buttons = list;
       }
-
-      if (d.stream && typeof d.stream === 'object') {
-        st.stream.lowLatency = d.stream.lowLatency !== false;
-        st.stream.fps = intVal(d.stream.fps, 60, 1, 120);
-        st.stream.bitrate = intVal(d.stream.bitrate, 8, 1, 50);
-        st.stream.resolutionCap = normCap(d.stream.resolutionCap);
-      }
     } catch (e) {
       return defaultState();
     }
@@ -330,73 +323,26 @@
     } catch (e) { /* ignore */ }
   }
 
-  function sanitizeSnapshot(s) {
-    if (!s || typeof s !== 'object') return null;
-    return {
-      fps: s.fps == null || !isFinite(Number(s.fps)) ? null : intVal(s.fps, 60, 1, 120),
-      fpsManual: Boolean(s.fpsManual),
-      maxBitrateMbps: s.maxBitrateMbps == null || !isFinite(Number(s.maxBitrateMbps))
-        ? null
-        : intVal(s.maxBitrateMbps, 8, 1, 50),
-      resolutionCap: normCap(s.resolutionCap),
-      dataSaver: Boolean(s.dataSaver)
-    };
-  }
-
-  function loadPersistedSession() {
-    try {
-      var raw = localStorage.getItem(SESSION_KEY);
-      if (!raw) return null;
-      var d = JSON.parse(raw);
-      if (!d || !d.active) return null;
-      var snap = sanitizeSnapshot(d.snapshot);
-      if (!snap) return null;
-      return {
-        snapshot: snap,
-        savedTouch: d.savedTouch === 'direct' ? 'direct' : 'trackpad'
-      };
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function persistSession() {
-    if (!prefsSnapshot) return;
-    try {
-      localStorage.setItem(SESSION_KEY, JSON.stringify({
-        active: true,
-        snapshot: prefsSnapshot,
-        savedTouch: savedTouch || 'trackpad'
-      }));
-    } catch (e) { /* ignore */ }
-  }
-
-  function clearPersistedSession() {
-    try {
-      localStorage.removeItem(SESSION_KEY);
-    } catch (e) { /* ignore */ }
-  }
-
   var state = loadState();
 
   // ------------------------------------------------------------------ runtime
 
   var active = false;
+  var connected = false; // the screen of the computer is visible
   var settingsOpen = false;
   var layoutMode = false;
-  var savedTouch = null;
-  var prefsSnapshot = null;
-  var activeResolutionCap = null;
   var holdCounts = {};
   var holdOwners = {};
+  var pressedAt = {};
+  var liftTimers = {}; // keys and buttons that are lifted when MIN_PRESS_MS are over
 
   var toggleEl = null;
+  var aimEl = null;
   var layerEl = null;
   var gestureEl = null;
   var stickEl = null;
   var knobEl = null;
   var buttonsEl = null;
-  var layoutBarEl = null;
   var layoutDoneEl = null;
   var toastEl = null;
   var toastTimer = null;
@@ -405,26 +351,15 @@
 
   var stickPointerId = null;
   var stickCenter = null;
-  var touchPointers = {};
-  var controlPointerIds = {}; // пальцы, нажатые на кнопку/джойстик — жесты их игнорируют
-  var gesturePointerId = null;
-  var gestureMode = null; // 'pending' | 'look' | 'hold'
-  var gestureButton = 0;
-  var gestureStartX = 0;
-  var gestureStartY = 0;
-  var gestureLastX = 0;
-  var gestureLastY = 0;
-  var gestureT0 = 0;
-  var gestureHoldTimer = null;
-  var tapStreak = 0;
-  var lastTapAt = 0;
+  var finger = null;       // the finger on the picture: id, x, y, startX, startY, at, mode
+  var secondFinger = null; // cursor only
+  var fingerTimer = null;
   var captureHandler = null;
   var captureBtnEl = null;
   var captureTimer = null;
   var toggleTimer = null;
   var togglePointerId = null;
   var toggleLongFired = false;
-  var pendingEnterTimer = null;
 
   // ------------------------------------------------------------------ стили и разметка
 
@@ -436,11 +371,20 @@
     '<circle cx="17.6" cy="12.9" r=".75" fill="currentColor" stroke="none"/>' +
     '</svg>';
 
+  var CURSOR_SVG =
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M5.5 3v15.6l4.1-4 3 6.1 2.6-1.3-3-5.9h5.8Z"/></svg>';
+
+  var CAMERA_SVG =
+    '<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.9"/></svg>';
+
   var CSS = [
-    '#gmToggle{position:fixed;z-index:2147483600;top:calc(max(12px,env(safe-area-inset-top,0px)) + 54px);right:max(12px,env(safe-area-inset-right,0px));width:44px;height:44px;padding:0;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(18,18,22,.62);-webkit-backdrop-filter:blur(12px) saturate(140%);backdrop-filter:blur(12px) saturate(140%);color:#f4f4f5;box-shadow:0 8px 32px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;opacity:.65;transition:opacity .2s,background .2s,border-color .2s,transform .08s;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;font-family:inherit}',
-    '#gmToggle[hidden]{display:none}',
-    '#gmToggle svg{width:23px;height:23px;pointer-events:none;display:block}',
-    '#gmToggle:active,#gmToggle.gmHolding{opacity:1;transform:scale(.95)}',
+    '#gmToggle,#gmAim{position:fixed;z-index:2147483600;top:calc(max(12px,env(safe-area-inset-top,0px)) + 54px);right:max(12px,env(safe-area-inset-right,0px));width:44px;height:44px;padding:0;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(18,18,22,.62);-webkit-backdrop-filter:blur(12px) saturate(140%);backdrop-filter:blur(12px) saturate(140%);color:#f4f4f5;box-shadow:0 8px 32px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;opacity:.65;transition:opacity .2s,background .2s,border-color .2s,transform .08s;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;font-family:inherit}',
+    '#gmAim{top:calc(max(12px,env(safe-area-inset-top,0px)) + 108px)}',
+    '#gmToggle[hidden],#gmAim[hidden]{display:none}',
+    '#gmToggle svg,#gmAim svg{pointer-events:none;display:block}',
+    '#gmToggle:active,#gmToggle.gmHolding,#gmAim:active{opacity:1;transform:scale(.95)}',
     '#gmToggle[aria-pressed=true]{opacity:1;background:rgba(37,99,235,.92);border-color:rgba(147,197,253,.75);color:#fff;box-shadow:0 8px 28px rgba(37,99,235,.45),inset 0 1px 0 rgba(255,255,255,.25)}',
     '#gmLayer{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483500;display:none;pointer-events:none;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#f4f4f5;-webkit-tap-highlight-color:transparent}',
     '#gmLayer *{box-sizing:border-box}',
@@ -461,7 +405,7 @@
     '#gmLayoutBar{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top,0px));transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:7px 9px 7px 14px;border-radius:999px;background:rgba(17,17,20,.92);border:1px solid rgba(251,191,36,.45);box-shadow:0 10px 30px rgba(0,0,0,.5);pointer-events:auto;white-space:nowrap;font-size:13px;color:#fde68a;z-index:6;max-width:94vw}',
     '#gmLayer.gmLayout #gmLayoutBar{display:flex}',
     '#gmLayoutDone{padding:6px 14px;border-radius:999px;border:1px solid #fbbf24;background:#fbbf24;color:#1c1917;font-family:inherit;font-weight:700;font-size:13px;cursor:pointer;-webkit-tap-highlight-color:transparent}',
-    '#gmToast{position:fixed;left:50%;bottom:calc(max(26px,env(safe-area-inset-bottom,0px)) + 26px);transform:translate(-50%,10px);z-index:2147483645;padding:9px 16px;border-radius:999px;background:rgba(17,17,20,.94);border:1px solid rgba(255,255,255,.16);color:#f4f4f5;font:13.5px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}',
+    '#gmToast{position:fixed;left:50%;bottom:calc(max(26px,env(safe-area-inset-bottom,0px)) + 26px);transform:translate(-50%,10px);z-index:2147483645;padding:9px 16px;border-radius:20px;background:rgba(17,17,20,.94);border:1px solid rgba(255,255,255,.16);color:#f4f4f5;font:13.5px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;width:max-content;max-width:min(92vw,460px);text-align:center}',
     '#gmToast.gmShow{opacity:1;transform:translate(-50%,0)}',
     '#gmSettings{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483640;display:none;justify-content:center;background:rgba(9,9,12,.86);-webkit-backdrop-filter:blur(14px) saturate(130%);backdrop-filter:blur(14px) saturate(130%);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#f4f4f5;-webkit-tap-highlight-color:transparent}',
     '#gmSettings *{box-sizing:border-box}',
@@ -508,21 +452,23 @@
     '#gmSettings .gmCheck input:checked+span{background:#3b82f6;border-color:#3b82f6}',
     '#gmSettings .gmCheck input:checked+span::after{transform:translateX(20px)}',
     '#gmSettings .gmFoot{display:flex;gap:10px;justify-content:flex-end;flex:none;padding:10px 16px calc(max(10px,env(safe-area-inset-bottom,0px)) + 10px);border-top:1px solid rgba(255,255,255,.08);background:#111114}',
-    'body.gm-active #mouseDock,body.gm-active #dockKeyboard,body.gm-active #keyBar,body.gm-active #softKeyboard,body.gm-active #revealBar,body.gm-active #toolbar{display:none!important}'
+    'body.gm-active #mouseDock,body.gm-active #dockKeyboard,body.gm-active #keyBar,body.gm-active #softKeyboard,body.gm-active #revealBar,body.gm-active #toolbar{display:none!important}',
+    'body.gm-camera #touchCursor{display:none!important}'
   ].join('\n');
 
   // ------------------------------------------------------------------ мост и вьюер
 
-  function getViewer() {
-    return window.__trViewer || null;
+  /** Calls a method of the app, if this app has it. */
+  function app(method, value) {
+    try {
+      var a = window.TailRemoteApp;
+      if (a && typeof a[method] === 'function') a[method](value);
+    } catch (e) { /* мост недоступен */ }
   }
 
-  function androidOverlay(on) {
-    try {
-      if (window.TailRemoteApp && typeof window.TailRemoteApp.overlay === 'function') {
-        window.TailRemoteApp.overlay(Boolean(on));
-      }
-    } catch (e) { /* мост недоступен */ }
+  function focusStage() {
+    var stage = document.getElementById('stage');
+    if (stage) stage.focus({ preventScroll: true });
   }
 
   function showToast(msg) {
@@ -533,50 +479,48 @@
     toastTimer = setTimeout(function () {
       toastTimer = null;
       if (toastEl) toastEl.classList.remove('gmShow');
-    }, 1800);
+    }, 2600);
   }
 
   // ------------------------------------------------------------------ удержание клавиш
 
-  function sendBindingRaw(canon, down) {
-    var v = getViewer();
-    var input = v && v.input;
-    if (!input) return;
+  function sendBinding(canon, down) {
     var p = parseBinding(canon);
     if (!p) return;
-    try {
-      if (p.type === 'mouse') {
-        // курсор скрыт (в игре) — жмём кнопку без движения курсора (бит noMove)
-        var noMove = !cursorVisible();
-        if (down && typeof input.mouseButtonDown === 'function') input.mouseButtonDown(p.button, noMove);
-        else if (!down && typeof input.mouseButtonUp === 'function') input.mouseButtonUp(p.button, noMove);
-      } else if (down) {
-        if (typeof input.keyDown === 'function') input.keyDown(p.code);
-        else if (typeof input.keyTap === 'function') input.keyTap(p.code);
-      } else if (typeof input.keyUp === 'function') {
-        input.keyUp(p.code);
-      }
-    } catch (e) { /* ignore */ }
+    if (p.type === 'mouse') host.button(p.button, down);
+    else host.key(p.code, down);
+  }
+
+  function lift(canon) {
+    clearTimeout(liftTimers[canon]);
+    delete liftTimers[canon];
+    sendBinding(canon, false);
+  }
+
+  function liftWaiting() {
+    Object.keys(liftTimers).forEach(lift);
   }
 
   function acquireBinding(canon) {
     var n = holdCounts[canon] || 0;
     holdCounts[canon] = n + 1;
-    if (n === 0) sendBindingRaw(canon, true);
+    if (n > 0) return;
+    if (liftTimers[canon]) lift(canon);
+    pressedAt[canon] = Date.now();
+    sendBinding(canon, true);
   }
 
   function releaseBinding(canon) {
     var n = holdCounts[canon] || 0;
-    if (n <= 0) {
-      delete holdCounts[canon];
-      return;
-    }
     if (n > 1) {
       holdCounts[canon] = n - 1;
       return;
     }
     delete holdCounts[canon];
-    sendBindingRaw(canon, false);
+    if (n < 1) return;
+    var wait = MIN_PRESS_MS - (Date.now() - pressedAt[canon]);
+    if (wait > 0) liftTimers[canon] = setTimeout(function () { lift(canon); }, wait);
+    else sendBinding(canon, false);
   }
 
   function setHold(owner, binding, on) {
@@ -611,24 +555,17 @@
   }
 
   function releaseAllHolds() {
-    var owners = Object.keys(holdOwners);
-    for (var i = 0; i < owners.length; i++) setHold(owners[i], null, false);
-    var left = Object.keys(holdCounts);
+    Object.keys(liftTimers).forEach(function (canon) { clearTimeout(liftTimers[canon]); });
+    liftTimers = {};
     holdCounts = {};
     holdOwners = {};
-    for (var j = 0; j < left.length; j++) sendBindingRaw(left[j], false);
+    host.release();
     if (buttonsEl) {
       var pressed = buttonsEl.querySelectorAll('.gmPressed');
       for (var k = 0; k < pressed.length; k++) pressed[k].classList.remove('gmPressed');
     }
     endStickVisual();
-    if (gestureHoldTimer) {
-      clearTimeout(gestureHoldTimer);
-      gestureHoldTimer = null;
-    }
-    if (gestureMode === 'hold') setHold('gesture', null, false);
-    gesturePointerId = null;
-    gestureMode = null;
+    resetGesture();
   }
 
   // ------------------------------------------------------------------ экранные кнопки
@@ -665,7 +602,7 @@
 
   function bindButtonPointer(el, id) {
     el.addEventListener('pointerdown', function (e) {
-      if (!active || settingsOpen) return;
+      if (!active || !connected || settingsOpen) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
@@ -679,10 +616,9 @@
       try {
         el.setPointerCapture(e.pointerId);
       } catch (err) { /* ignore */ }
-      controlPointerIds[e.pointerId] = true;
       el.classList.add('gmPressed');
       setHold('btn:' + id, b.binding, true);
-      // «Нажать и вести»: при зажатой кнопке свайп вращает камеру (основная чувствительность).
+      // «Нажать и вести»: при зажатой кнопке свайп вращает камеру или двигает курсор.
       var lastX = e.clientX;
       var lastY = e.clientY;
       function move(ev) {
@@ -692,18 +628,14 @@
         lastX = ev.clientX;
         lastY = ev.clientY;
         if (!b.dragLook || (dx === 0 && dy === 0)) return;
-        var input = inputApi();
-        if (!input || typeof input.dragRelative !== 'function') return;
-        var s = state.lookSensitivity;
-        input.dragRelative(dx * s * LOOK_SENS_SCALE, dy * s * LOOK_SENS_SCALE);
+        if (state.aim === 'camera') look(dx, dy);
+        else host.nudge(dx * state.lookSensitivity, dy * state.lookSensitivity);
       }
       var finished = false;
       function finish(ev) {
         if (ev && ev.pointerId != null && ev.pointerId !== e.pointerId) return;
         if (finished) return;
         finished = true;
-        if (ev && ev.pointerId != null) delete controlPointerIds[ev.pointerId];
-        else delete controlPointerIds[e.pointerId];
         el.classList.remove('gmPressed');
         setHold('btn:' + id, null, false);
         el.removeEventListener('pointermove', move);
@@ -758,183 +690,94 @@
 
   // ------------------------------------------------------------------ жесты экрана и джойстик
 
-  function inputApi() {
-    var v = getViewer();
-    return v && v.input ? v.input : null;
+  function playing() {
+    return active && connected && !settingsOpen && !layoutMode;
   }
 
-  // Видимость курсора на хосте (хост сообщает об изменениях через cursor-visible).
-  // Когда курсор скрыт (например, в игре), тап/удержание должны нажимать кнопку
-  // в текущих координатах мыши, а не двигать курсор в точку касания.
-  function cursorVisible() {
-    var v = getViewer();
-    if (v && v.session && typeof v.session.isCursorVisible === 'function') {
-      try {
-        return v.session.isCursorVisible() !== false;
-      } catch (e) { /* мост недоступен — считаем курсор видимым */ }
-    }
-    return true;
+  function look(dx, dy) {
+    var scale = state.lookSensitivity * LOOK_SENS_SCALE;
+    host.turn(dx * scale, dy * scale);
+  }
+
+  function click(button) {
+    setHold('gesture:tap', 'mouse:' + button, true);
+    setHold('gesture:tap', null, false); // lifted after MIN_PRESS_MS
   }
 
   function resetGesture() {
-    if (gestureHoldTimer) {
-      clearTimeout(gestureHoldTimer);
-      gestureHoldTimer = null;
-    }
-    if (gestureMode === 'hold') setHold('gesture', null, false);
-    gesturePointerId = null;
-    gestureMode = null;
+    clearTimeout(fingerTimer);
+    setHold('gesture', null, false);
+    finger = secondFinger = null;
   }
 
   function setupGestures() {
     var el = gestureEl;
-    if (!el) return;
 
-    el.addEventListener('pointerdown', function (e) {
-      if (!active || layoutMode || settingsOpen) return;
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (e.target !== el) return; // жест — только касание самого экрана, не элементов поверх
-      e.preventDefault();
-      e.stopPropagation();
-      var input = inputApi();
-      if (!input) return;
-      if (state.touchInject) {
-        // Сенсорный режим: касания передаются на ПК как есть (мультитouch).
-        if (typeof input.sendTouch !== 'function' || typeof input.touchAt !== 'function') return;
-        var p = input.touchAt(e.clientX, e.clientY);
-        if (!p) return;
-        var slot = (Number(e.pointerId) || 0) % 10;
-        touchPointers[e.pointerId] = slot;
-        input.sendTouch('down', p.x, p.y, slot);
-        try {
-          el.setPointerCapture(e.pointerId);
-        } catch (err) { /* ignore */ }
-        return;
-      }
-      if (controlPointerIds[e.pointerId]) return; // палец нажат на кнопку/джойстик — жест не начинаем
-      if (gesturePointerId !== null) return; // уже идёт жест другим пальцем
-      var now = Date.now();
-      if (now - lastTapAt > GESTURE_TAP_WINDOW_MS) tapStreak = 0;
-      gesturePointerId = e.pointerId;
-      gestureMode = 'pending';
-      gestureButton = tapStreak >= 2 ? 2 : 0; // три тапа и удержание — правая кнопка
-      gestureStartX = gestureLastX = e.clientX;
-      gestureStartY = gestureLastY = e.clientY;
-      gestureT0 = now;
+    function capture(e) {
       try {
         el.setPointerCapture(e.pointerId);
       } catch (err) { /* ignore */ }
-      if (gestureHoldTimer) clearTimeout(gestureHoldTimer);
-      gestureHoldTimer = setTimeout(function () {
-        gestureHoldTimer = null;
-        if (gestureMode !== 'pending' || gesturePointerId === null) return;
-        var inp = inputApi();
-        if (!inp) return;
-        if (cursorVisible() && typeof inp.moveTo === 'function') inp.moveTo(gestureStartX, gestureStartY);
-        gestureMode = 'hold';
-        setHold('gesture', 'mouse:' + gestureButton, true);
+    }
+
+    el.addEventListener('pointerdown', function (e) {
+      if (!playing()) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var camera = state.aim === 'camera';
+      if (finger) {
+        if (camera || finger.mode !== 'tap') return;
+        clearTimeout(fingerTimer);
+        finger.mode = 'two';
+        secondFinger = { id: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY };
+        capture(e);
+        return;
+      }
+      if (!camera && !host.inside(e.clientX, e.clientY)) return;
+      liftWaiting();
+      finger = { id: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, at: Date.now(), mode: 'tap' };
+      capture(e);
+      if (camera) return;
+      host.pointTo(e.clientX, e.clientY);
+      fingerTimer = setTimeout(function () {
+        finger.mode = 'move';
+        setHold('gesture', 'mouse:0', true);
       }, GESTURE_HOLD_MS);
     });
 
     el.addEventListener('pointermove', function (e) {
-      if (state.touchInject) {
-        if (!(e.pointerId in touchPointers)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        var input = inputApi();
-        if (!input || typeof input.sendTouch !== 'function' || typeof input.touchAt !== 'function') return;
-        var p = input.touchAt(e.clientX, e.clientY);
-        if (!p) return;
-        input.sendTouch('move', p.x, p.y, touchPointers[e.pointerId]);
-        return;
-      }
-      if (e.pointerId !== gesturePointerId || !gestureMode) return;
+      var f = finger && finger.id === e.pointerId ? finger
+        : secondFinger && secondFinger.id === e.pointerId ? secondFinger : null;
+      if (!f) return;
       e.preventDefault();
       e.stopPropagation();
-      var dx = e.clientX - gestureLastX;
-      var dy = e.clientY - gestureLastY;
-      gestureLastX = e.clientX;
-      gestureLastY = e.clientY;
-      var input = inputApi();
-      if (!input) return;
-      if (gestureMode === 'pending') {
-        var dist = Math.hypot(e.clientX - gestureStartX, e.clientY - gestureStartY);
-        if (dist <= GESTURE_SLOP) return;
-        // Быстрый свайп — обзор: относительное движение мыши, не упирается в края.
-        gestureMode = 'look';
-        if (gestureHoldTimer) {
-          clearTimeout(gestureHoldTimer);
-          gestureHoldTimer = null;
-        }
+      var dx = e.clientX - f.x;
+      var dy = e.clientY - f.y;
+      f.x = e.clientX;
+      f.y = e.clientY;
+      if (finger.mode === 'tap' || finger.mode === 'two') {
+        if (Math.hypot(f.x - f.startX, f.y - f.startY) <= GESTURE_SLOP) return;
+        clearTimeout(fingerTimer);
+        finger.mode = finger.mode === 'two' ? 'scroll' : 'move';
       }
-      if (gestureMode === 'look') {
-        var s = state.lookSensitivity;
-        if (typeof input.dragRelative === 'function') input.dragRelative(dx * s * LOOK_SENS_SCALE, dy * s * LOOK_SENS_SCALE);
-      } else if (gestureMode === 'hold') {
-        // Кнопка зажатая: курсор виден — курсор следует за пальцем (перетаскивание);
-        // курсор скрыт (в игре) — обзор с основной чувствительностью, без привязки к пальцу.
-        if (cursorVisible()) {
-          if (typeof input.moveTo === 'function') input.moveTo(e.clientX, e.clientY);
-        } else {
-          var hs = state.lookSensitivity;
-          if (typeof input.dragRelative === 'function') input.dragRelative(dx * hs * LOOK_SENS_SCALE, dy * hs * LOOK_SENS_SCALE);
-        }
-      }
+      if (finger.mode === 'scroll') host.scroll(-dx, -dy); // both fingers do this: twice their speed
+      else if (state.aim === 'camera') look(dx, dy);
+      else host.pointTo(e.clientX, e.clientY);
     });
 
-    function endGesture(ev) {
-      if (!ev || ev.pointerId == null) return;
-      if (state.touchInject) {
-        if (!(ev.pointerId in touchPointers)) return;
-        var slot = touchPointers[ev.pointerId];
-        delete touchPointers[ev.pointerId];
-        var input = inputApi();
-        if (input && typeof input.sendTouch === 'function') {
-          var p = typeof input.touchAt === 'function' ? input.touchAt(ev.clientX, ev.clientY) : null;
-          input.sendTouch('up', p ? p.x : 0.5, p ? p.y : 0.5, slot);
-        }
-        return;
-      }
-      if (ev.pointerId !== gesturePointerId) return;
-      var mode = gestureMode;
-      var now = Date.now();
-      var dur = now - gestureT0;
+    function end(e) {
+      if (!finger || (e.pointerId !== finger.id && !(secondFinger && e.pointerId === secondFinger.id))) return;
+      var mode = finger.mode;
+      var tooLong = state.aim === 'camera' && Date.now() - finger.at > GESTURE_TAP_MS;
       resetGesture();
-      if (mode !== 'pending') {
-        tapStreak = 0; // удержание и свайп прерывают серию тапов
-        return;
-      }
-      // Тап: курсор виден — клик левой кнопкой в точку касания;
-      // курсор скрыт (в игре) — просто нажатие ЛКМ в текущих координатах мыши.
-      var input = inputApi();
-      if (!input) return;
-      if (cursorVisible() && typeof input.moveTo === 'function') input.moveTo(ev.clientX, ev.clientY);
-      setHold('gesture:tap', 'mouse:0', true);
-      setHold('gesture:tap', null, false);
-      if (dur <= GESTURE_TAP_MS) {
-        tapStreak = now - lastTapAt <= GESTURE_TAP_WINDOW_MS ? tapStreak + 1 : 1;
-        lastTapAt = now;
-      } else {
-        tapStreak = 0;
-      }
+      if (e.type !== 'pointerup') return;
+      if (mode === 'two') click(2);
+      else if (mode === 'tap' && !tooLong) click(0);
     }
 
-    el.addEventListener('pointerup', endGesture);
-    el.addEventListener('pointercancel', endGesture);
-    el.addEventListener('lostpointercapture', endGesture);
-  }
-
-  // ------------------------------------------------------------------ сквозная передача касаний
-
-  function releaseTouches() {
-    var v = getViewer();
-    var input = v && v.input;
-    if (input && typeof input.sendTouch === 'function') {
-      for (var pid in touchPointers) {
-        input.sendTouch('up', 0.5, 0.5, touchPointers[pid]);
-      }
-    }
-    touchPointers = {};
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('lostpointercapture', end);
   }
 
   function applyStickStyle() {
@@ -981,13 +824,12 @@
 
   function setupStick() {
     stickEl.addEventListener('pointerdown', function (e) {
-      if (!active || layoutMode || settingsOpen) return;
+      if (!playing()) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (stickPointerId !== null) return;
       e.preventDefault();
       e.stopPropagation();
       stickPointerId = e.pointerId;
-      controlPointerIds[e.pointerId] = true;
       try {
         stickEl.setPointerCapture(e.pointerId);
       } catch (err) { /* ignore */ }
@@ -1008,8 +850,6 @@
     });
     function end(ev) {
       if (ev && ev.pointerId != null && ev.pointerId !== stickPointerId) return;
-      if (ev && ev.pointerId != null) delete controlPointerIds[ev.pointerId];
-      else if (stickPointerId != null) delete controlPointerIds[stickPointerId];
       endStick();
     }
     stickEl.addEventListener('pointerup', end);
@@ -1021,20 +861,26 @@
 
   function updateLayerClasses() {
     if (!layerEl) return;
+    var camera = state.aim === 'camera';
     document.body.classList.toggle('gm-active', active);
-    if (toggleEl) {
-      toggleEl.setAttribute('aria-pressed', active ? 'true' : 'false');
-      toggleEl.title = active
-        ? T('Game mode is on (long press for settings)')
-        : T('Game mode (long press while on for settings)');
-    }
-    layerEl.classList.toggle('gmOn', active && !settingsOpen && !layoutMode);
-    layerEl.classList.toggle('gmLayout', active && layoutMode);
-    if (!active) {
-      endStick();
-      resetGesture();
-      releaseTouches();
-    }
+    document.body.classList.toggle('gm-camera', active && camera);
+    toggleEl.hidden = !connected;
+    toggleEl.setAttribute('aria-pressed', active ? 'true' : 'false');
+    toggleEl.title = active
+      ? T('Game mode is on (long press for settings)')
+      : T('Game mode (long press while on for settings)');
+    aimEl.hidden = !playing();
+    aimEl.innerHTML = camera ? CAMERA_SVG : CURSOR_SVG;
+    layerEl.classList.toggle('gmOn', playing());
+    layerEl.classList.toggle('gmLayout', active && connected && layoutMode);
+  }
+
+  function switchAim() {
+    releaseAllHolds();
+    state.aim = state.aim === 'camera' ? 'cursor' : 'camera';
+    saveState();
+    updateLayerClasses();
+    showToast(state.aim === 'camera' ? T('Camera: swipe to look around') : T('Cursor: tap where you want to click'));
   }
 
   function setupToggle() {
@@ -1110,8 +956,17 @@
     toggleEl.setAttribute('aria-pressed', 'false');
     toggleEl.title = T('Game mode (long press while on for settings)');
     toggleEl.innerHTML = GAMEPAD_SVG;
-    toggleEl.hidden = true; // see showToggleIfSupported()
     document.body.appendChild(toggleEl);
+
+    aimEl = document.createElement('button');
+    aimEl.type = 'button';
+    aimEl.id = 'gmAim';
+    aimEl.setAttribute('aria-label', T('Switch between cursor and camera'));
+    aimEl.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); // the viewer keeps the focus
+      switchAim();
+    });
+    document.body.appendChild(aimEl);
 
     layerEl = document.createElement('div');
     layerEl.id = 'gmLayer';
@@ -1127,7 +982,6 @@
     buttonsEl = document.getElementById('gmButtons');
     stickEl = document.getElementById('gmStick');
     knobEl = stickEl.querySelector('.gmKnob');
-    layoutBarEl = document.getElementById('gmLayoutBar');
     layoutDoneEl = document.getElementById('gmLayoutDone');
 
     settingsEl = document.createElement('div');
@@ -1271,26 +1125,12 @@
     row.appendChild(valueEl);
     sec.appendChild(row);
 
-    var rowInject = mk('div', 'gmRow');
-    rowInject.appendChild(mk('span', 'gmRowLabel', T('Touch input instead of mouse gestures')));
-    var injectCheck = mk('label', 'gmCheck');
-    var injectInp = document.createElement('input');
-    injectInp.type = 'checkbox';
-    injectInp.checked = !!state.touchInject;
-    injectCheck.appendChild(injectInp);
-    injectCheck.appendChild(mk('span', null, ''));
-    rowInject.appendChild(injectCheck);
-    sec.appendChild(rowInject);
-    injectInp.addEventListener('change', function () {
-      state.touchInject = !!injectInp.checked;
-      saveState();
-      updateLayerClasses();
-    });
-
-    sec.appendChild(mk('p', 'gmNote', T('Gestures work anywhere on the screen: tap to left-click; touch and hold to hold the left button; hold and move to drag with the left button. Tap three times, holding the last tap, to hold the right button; move while holding to drag with it.')));
-    sec.appendChild(mk('p', 'gmNote', T('Swipe quickly to look around. The swipe is sent to the PC as relative mouse movement, so the camera does not stop at the screen edges. The higher the sensitivity, the faster the camera turns.')));
-    sec.appendChild(mk('p', 'gmNote', T('If the cursor on the PC is hidden (for example, in a game), a tap or a hold presses the button at the current mouse position without moving the cursor. If the cursor is visible, the click lands where you touch.')));
-    sec.appendChild(mk('p', 'gmNote', T('Turn on touch input to send your touches to the PC as real finger touches (for apps and games that support touch). By default, mouse gestures are used.')));
+    sec.appendChild(mk('p', 'gmNote', T('The round button below the gamepad switches between cursor and camera.')));
+    sec.appendChild(mk('p', 'gmNote', T('Cursor: tap to click; touch and hold to keep the left button down, then move to drag. Tap with two fingers to right-click, move two fingers to scroll.')));
+    sec.appendChild(mk('p', 'gmNote', T('Camera: swipe to look around, tap to click.')));
+    sec.appendChild(mk('p', 'gmNote', host.endless()
+      ? T('On a Mac the camera turns without end, but it stands still while a mouse button is held down. If a game needs both at once, set that action to a key in the settings of the game and give the same key to a button here.')
+      : T('On this computer the camera stops when the cursor reaches the edge of the screen. Only a Mac can turn it without end.')));
     body.appendChild(sec);
   }
 
@@ -1511,97 +1351,6 @@
     } catch (e) { /* ignore */ }
   }
 
-  function renderStreamSection(body) {
-    var sec = mk('section', 'gmSec');
-    sec.appendChild(mk('h3', null, T('Stream in game mode')));
-    sec.appendChild(mk('p', 'gmNote', T('These settings apply only in game mode. Leaving it restores your normal stream and buffer settings.')));
-
-    var rowLL = mk('div', 'gmRow');
-    rowLL.appendChild(mk('span', 'gmRowLabel', T('Lowest latency')));
-    var check = mk('label', 'gmCheck');
-    var checkInp = document.createElement('input');
-    checkInp.type = 'checkbox';
-    checkInp.checked = !!state.stream.lowLatency;
-    check.appendChild(checkInp);
-    check.appendChild(mk('span', null, ''));
-    rowLL.appendChild(check);
-    sec.appendChild(rowLL);
-    checkInp.addEventListener('change', function () {
-      state.stream.lowLatency = checkInp.checked;
-      saveState();
-      applyLowLatency();
-    });
-
-    var rowFps = mk('div', 'gmRow');
-    rowFps.appendChild(mk('span', 'gmRowLabel', T('FPS')));
-    var fpsSel = document.createElement('select');
-    var fpsVals = [30, 45, 60, 90, 120];
-    for (var fi = 0; fi < fpsVals.length; fi++) {
-      var fo = document.createElement('option');
-      fo.value = String(fpsVals[fi]);
-      fo.textContent = fpsVals[fi] + ' FPS';
-      fpsSel.appendChild(fo);
-    }
-    ensureSelectOption(fpsSel, String(state.stream.fps), state.stream.fps + ' FPS');
-    fpsSel.value = String(state.stream.fps);
-    fpsSel.addEventListener('change', function () {
-      state.stream.fps = intVal(fpsSel.value, 60, 1, 120);
-      saveState();
-      applyGameStreamProfile();
-    });
-    rowFps.appendChild(fpsSel);
-    sec.appendChild(rowFps);
-
-    var rowBr = mk('div', 'gmRow');
-    rowBr.appendChild(mk('span', 'gmRowLabel', T('Bitrate')));
-    var brSel = document.createElement('select');
-    var brVals = [2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 30, 50];
-    for (var bi = 0; bi < brVals.length; bi++) {
-      var bo = document.createElement('option');
-      bo.value = String(brVals[bi]);
-      bo.textContent = T('{n} Mbps', { n: brVals[bi] });
-      brSel.appendChild(bo);
-    }
-    ensureSelectOption(brSel, String(state.stream.bitrate), T('{n} Mbps', { n: state.stream.bitrate }));
-    brSel.value = String(state.stream.bitrate);
-    brSel.addEventListener('change', function () {
-      state.stream.bitrate = intVal(brSel.value, 8, 1, 50);
-      saveState();
-      applyGameStreamProfile();
-    });
-    rowBr.appendChild(brSel);
-    sec.appendChild(rowBr);
-
-    var rowCap = mk('div', 'gmRow');
-    rowCap.appendChild(mk('span', 'gmRowLabel', T('Resolution limit')));
-    var capSel = document.createElement('select');
-    var capOpts = [
-      ['0', T('Original')],
-      ['1280', '720p (1280)'],
-      ['1600', '900p (1600)'],
-      ['1920', '1080p (1920)'],
-      ['2560', '1440p (2560)']
-    ];
-    for (var ci = 0; ci < capOpts.length; ci++) {
-      var co = document.createElement('option');
-      co.value = capOpts[ci][0];
-      co.textContent = capOpts[ci][1];
-      capSel.appendChild(co);
-    }
-    ensureSelectOption(capSel, String(state.stream.resolutionCap), state.stream.resolutionCap + ' px');
-    capSel.value = String(state.stream.resolutionCap);
-    capSel.addEventListener('change', function () {
-      state.stream.resolutionCap = normCap(capSel.value);
-      saveState();
-      applyGameStreamProfile();
-    });
-    rowCap.appendChild(capSel);
-    sec.appendChild(rowCap);
-
-    sec.appendChild(mk('p', 'gmNote', T('A lower resolution and bitrate reduce data use and delay. Changing the resolution limit reconnects the stream (a short pause). Lowest latency turns off video buffering on this device.')));
-    body.appendChild(sec);
-  }
-
   function renderSettings() {
     if (!settingsBodyEl) return;
     cancelCapture();
@@ -1609,68 +1358,6 @@
     renderLookSection(settingsBodyEl);
     renderStickSection(settingsBodyEl);
     renderButtonsSection(settingsBodyEl);
-    renderStreamSection(settingsBodyEl);
-  }
-
-  // ------------------------------------------------------------------ поток и задержка
-
-  function applyLowLatency() {
-    var on = Boolean(active && state.stream && state.stream.lowLatency);
-    window.__trLowLatency = on;
-    try {
-      window.dispatchEvent(new Event('tr-low-latency'));
-    } catch (e) { /* ignore */ }
-  }
-
-  function snapshotPrefs(p) {
-    return {
-      fps: p.fps,
-      fpsManual: Boolean(p.fpsManual),
-      maxBitrateMbps: p.maxBitrateMbps == null ? null : p.maxBitrateMbps,
-      resolutionCap: Number(p.resolutionCap) || 0,
-      dataSaver: Boolean(p.dataSaver)
-    };
-  }
-
-  function publishLiveStream(v, fps, bitrate) {
-    if (!v) return;
-    var payload = {
-      fps: intVal(fps, 60, 1, 120),
-      updateBitrate: true,
-      maxBitrateMbps: bitrate == null ? null : intVal(bitrate, 8, 1, 50)
-    };
-    try {
-      if (v.panels && typeof v.panels.updateLiveStream === 'function') {
-        v.panels.updateLiveStream(payload);
-      } else if (typeof v.connect === 'function') {
-        v.connect();
-      }
-    } catch (e) {
-      try {
-        if (typeof v.connect === 'function') v.connect();
-      } catch (e2) { /* ignore */ }
-    }
-  }
-
-  function applyGameStreamProfile() {
-    var v = getViewer();
-    if (!active || !v || !v.prefs) return;
-    var p = v.prefs;
-    var prevCap = activeResolutionCap == null ? (Number(p.resolutionCap) || 0) : activeResolutionCap;
-    var nextCap = normCap(state.stream.resolutionCap);
-    p.dataSaver = false;
-    p.fps = intVal(state.stream.fps, 60, 1, 120);
-    p.fpsManual = true;
-    p.maxBitrateMbps = intVal(state.stream.bitrate, 8, 1, 50);
-    p.resolutionCap = nextCap;
-    try { v.save && v.save(); } catch (e) {}
-    try { v.refreshBadges && v.refreshBadges(); } catch (e) {}
-    activeResolutionCap = nextCap;
-    if (nextCap !== prevCap) {
-      try { if (typeof v.connect === 'function') v.connect(); } catch (e) {}
-    } else {
-      publishLiveStream(v, p.fps, p.maxBitrateMbps);
-    }
   }
 
   // ------------------------------------------------------------------ настройки: открытие/закрытие
@@ -1690,7 +1377,7 @@
     try {
       if (settingsBodyEl) settingsBodyEl.scrollTop = 0;
     } catch (e) { /* ignore */ }
-    androidOverlay(true);
+    app('overlay', true);
   }
 
   function closeSettings() {
@@ -1700,11 +1387,8 @@
     releaseAllHolds();
     if (settingsEl) settingsEl.classList.remove('gmOpen');
     updateLayerClasses();
-    androidOverlay(false);
-    try {
-      var v = getViewer();
-      if (v && v.stage && v.stage.focus) v.stage.focus({ preventScroll: true });
-    } catch (e) { /* ignore */ }
+    app('overlay', false);
+    focusStage();
   }
 
   function enterLayoutMode() {
@@ -1716,7 +1400,7 @@
     releaseAllHolds();
     renderButtons();
     updateLayerClasses();
-    androidOverlay(true);
+    app('overlay', true);
     try {
       if (layoutDoneEl && layoutDoneEl.focus) layoutDoneEl.focus({ preventScroll: true });
     } catch (e) { /* ignore */ }
@@ -1731,11 +1415,11 @@
       settingsOpen = true;
       renderSettings();
       if (settingsEl) settingsEl.classList.add('gmOpen');
-      androidOverlay(true);
+      app('overlay', true);
     } else {
       settingsOpen = false;
       if (settingsEl) settingsEl.classList.remove('gmOpen');
-      androidOverlay(false);
+      app('overlay', false);
     }
     updateLayerClasses();
   }
@@ -1743,183 +1427,29 @@
   // ------------------------------------------------------------------ вход и выход из игрового режима
 
   function enterGameMode() {
-    var v = getViewer();
-    if (!v || !v.prefs || !v.input) {
-      if (pendingEnterTimer) return;
-      showToast(T('Connecting to the viewer…'));
-      var tries = 0;
-      pendingEnterTimer = setInterval(function () {
-        tries++;
-        var vv = getViewer();
-        if (vv && vv.prefs && vv.input) {
-          clearInterval(pendingEnterTimer);
-          pendingEnterTimer = null;
-          if (!active) enterGameMode();
-        } else if (tries > 80) {
-          clearInterval(pendingEnterTimer);
-          pendingEnterTimer = null;
-          showToast(T('The viewer is not ready yet'));
-        }
-      }, 150);
-      return;
-    }
-    if (active) return;
-    if (loadPersistedSession()) {
-      resumePersistedGameMode();
-      return;
-    }
-
-    try {
-      if (v.input.releaseAll) v.input.releaseAll();
-    } catch (e) { /* ignore */ }
-
-    prefsSnapshot = snapshotPrefs(v.prefs);
-    savedTouch = v.prefs.touch === 'direct' ? 'direct' : 'trackpad';
+    if (active || !connected) return;
     active = true;
-    settingsOpen = false;
-    layoutMode = false;
-    persistSession();
-
-    var p = v.prefs;
-    p.touch = 'direct';
-    p.dataSaver = false;
-    p.fps = intVal(state.stream.fps, 60, 1, 120);
-    p.fpsManual = true;
-    p.maxBitrateMbps = intVal(state.stream.bitrate, 8, 1, 50);
-    p.resolutionCap = normCap(state.stream.resolutionCap);
-
-    try { if (v.save) v.save(); } catch (e) { /* ignore */ }
-    try { if (v.refreshTouchMode) v.refreshTouchMode(); } catch (e) { /* ignore */ }
-    try { if (v.input.syncCursor) v.input.syncCursor(); } catch (e) { /* ignore */ }
-    try {
-      if (v.panels && typeof v.panels.closePanel === 'function') v.panels.closePanel();
-    } catch (e) { /* ignore */ }
-
-    activeResolutionCap = p.resolutionCap;
-    if ((Number(prefsSnapshot.resolutionCap) || 0) !== activeResolutionCap) {
-      try {
-        if (typeof v.connect === 'function') v.connect();
-      } catch (e) { /* ignore */ }
-    } else {
-      publishLiveStream(v, p.fps, p.maxBitrateMbps);
-    }
-
-    applyLowLatency();
-    updateLayerClasses();
+    if (document.activeElement) document.activeElement.blur(); // closes the viewer's keyboard
+    focusStage();
+    host.start();
+    app('gameMode', true);
     renderButtons();
     applyStickStyle();
-    try {
-      if (v.stage && v.stage.focus) v.stage.focus({ preventScroll: true });
-    } catch (e) { /* ignore */ }
-    showToast(T('Game mode on'));
-  }
-
-  function resumePersistedGameMode() {
-    if (active) return true;
-    var v = getViewer();
-    if (!v || !v.prefs || !v.input) return false;
-    var saved = loadPersistedSession();
-    if (!saved) return false;
-
-    prefsSnapshot = saved.snapshot;
-    savedTouch = saved.savedTouch;
-    active = true;
-    settingsOpen = false;
-    layoutMode = false;
-
-    var p = v.prefs;
-    var prevTouch = p.touch;
-    var prevCap = Number(p.resolutionCap) || 0;
-    var prevFps = p.fps;
-    var prevManual = Boolean(p.fpsManual);
-    var prevBitrate = p.maxBitrateMbps == null ? null : p.maxBitrateMbps;
-    var prevDataSaver = Boolean(p.dataSaver);
-
-    p.touch = 'direct';
-    p.dataSaver = false;
-    p.fps = intVal(state.stream.fps, 60, 1, 120);
-    p.fpsManual = true;
-    p.maxBitrateMbps = intVal(state.stream.bitrate, 8, 1, 50);
-    p.resolutionCap = normCap(state.stream.resolutionCap);
-
-    try { if (v.save) v.save(); } catch (e) { /* ignore */ }
-    try { if (v.refreshTouchMode) v.refreshTouchMode(); } catch (e) { /* ignore */ }
-    try { if (v.input.syncCursor) v.input.syncCursor(); } catch (e) { /* ignore */ }
-    try {
-      if (v.panels && typeof v.panels.closePanel === 'function') v.panels.closePanel();
-    } catch (e) { /* ignore */ }
-
-    activeResolutionCap = p.resolutionCap;
-    var differs = prevCap !== p.resolutionCap || prevTouch !== 'direct' || !prevManual ||
-      prevFps !== p.fps || prevBitrate !== p.maxBitrateMbps || prevDataSaver;
-    if (differs) {
-      if (prevCap !== p.resolutionCap || prevTouch !== 'direct') {
-        try {
-          if (typeof v.connect === 'function') v.connect();
-        } catch (e) { /* ignore */ }
-      } else {
-        publishLiveStream(v, p.fps, p.maxBitrateMbps);
-      }
-    }
-
-    applyLowLatency();
     updateLayerClasses();
-    renderButtons();
-    applyStickStyle();
-    return true;
+    showToast(T('Game mode is on. Hold the gamepad button for settings.'));
   }
 
   function exitGameMode() {
     if (!active) return;
-    clearPersistedSession();
     cancelCapture();
     releaseAllHolds();
-    endStick();
-    resetGesture();
     active = false;
     settingsOpen = false;
     layoutMode = false;
-    if (settingsEl) settingsEl.classList.remove('gmOpen');
-    applyLowLatency();
-
-    var v = getViewer();
-    if (v) {
-      try {
-        if (v.input && v.input.releaseAll) v.input.releaseAll();
-      } catch (e) { /* ignore */ }
-      if (v.prefs) {
-        var p = v.prefs;
-        var snap = prefsSnapshot;
-        p.touch = savedTouch || 'trackpad';
-        if (snap) {
-          p.fps = snap.fps;
-          p.fpsManual = snap.fpsManual;
-          p.maxBitrateMbps = snap.maxBitrateMbps;
-          p.resolutionCap = snap.resolutionCap;
-          p.dataSaver = snap.dataSaver;
-        }
-        try { if (v.save) v.save(); } catch (e) { /* ignore */ }
-        try { if (v.refreshTouchMode) v.refreshTouchMode(); } catch (e) { /* ignore */ }
-        try { if (v.refreshBadges) v.refreshBadges(); } catch (e) { /* ignore */ }
-        var restoredCap = Number(p.resolutionCap) || 0;
-        if (restoredCap !== activeResolutionCap) {
-          try {
-            if (typeof v.connect === 'function') v.connect();
-          } catch (e) { /* ignore */ }
-        } else {
-          var mode = typeof v.streamMode === 'function'
-            ? v.streamMode(p)
-            : { fps: p.fpsManual ? p.fps : 60, maxBitrateMbps: p.maxBitrateMbps == null ? null : p.maxBitrateMbps };
-          publishLiveStream(v, mode.fps, mode.maxBitrateMbps);
-        }
-      }
-    }
-
-    activeResolutionCap = null;
-    prefsSnapshot = null;
-    savedTouch = null;
+    settingsEl.classList.remove('gmOpen');
     updateLayerClasses();
-    androidOverlay(false);
+    app('overlay', false);
+    app('gameMode', false);
     showToast(T('Game mode off'));
   }
 
@@ -1927,29 +1457,20 @@
 
   var previousClose = window.__trCloseSettings;
   window.__trCloseSettings = function () {
-    if (layoutMode) {
-      exitLayoutMode(true);
-      return;
-    }
-    if (settingsOpen) {
-      closeSettings();
-      return;
-    }
-    if (typeof previousClose === 'function' && previousClose !== window.__trCloseSettings) {
-      previousClose();
-    }
+    if (layoutMode) exitLayoutMode(true);
+    else if (settingsOpen) closeSettings();
+    else if (active && !document.querySelector('#trSettingsRoot.trOpen')) exitGameMode();
+    else if (typeof previousClose === 'function') previousClose();
   };
 
   // ------------------------------------------------------------------ запуск
 
-  // Game mode works through window.__trViewer, which only the viewer of the modified Windows host has.
-  // On an official host the button could not do anything, so it stays hidden there.
-  function showToggleIfSupported() {
-    var tries = 0;
-    (function check() {
-      if (getViewer()) toggleEl.hidden = false;
-      else if (++tries < 240) setTimeout(check, 500);
-    })();
+  function checkConnection() {
+    if (host.live() === connected) return;
+    connected = !connected;
+    if (!connected) releaseAllHolds();
+    else if (active) host.start();
+    updateLayerClasses();
   }
 
   var bootAttempts = 0;
@@ -1959,11 +1480,10 @@
       return;
     }
     if (!initDom()) return;
-    showToggleIfSupported();
+    checkConnection();
+    setInterval(checkConnection, 500);
     window.addEventListener('resize', function () {
-      if (!active) return;
-      endStick();
-      resetGesture();
+      if (active) releaseAllHolds();
     });
     window.addEventListener('blur', function () {
       if (active) releaseAllHolds();
@@ -1974,10 +1494,6 @@
     window.addEventListener('pagehide', function () {
       if (active) releaseAllHolds();
     });
-    // Игровой режим при запуске НЕ включается автоматически: после перезапуска
-    // приложения всегда обычный режим. Сохранённая сессия (если приложение
-    // было закрыто в игровом режиме) восстанавливается только при ручном
-    // включении игрового режима через enterGameMode().
   }
   boot();
 })();

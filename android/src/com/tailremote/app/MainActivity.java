@@ -11,6 +11,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -83,6 +84,7 @@ public class MainActivity extends Activity {
     private String gameJs;
     private byte[] viewerKo;
     private boolean overlayOpen;
+    private boolean gameMode;
     private boolean injectedForCurrentLoad;
     private String lastError = "";
     private ValueCallback<Uri[]> filePathCallback;
@@ -208,7 +210,7 @@ public class MainActivity extends Activity {
         String pack = "ko".equals(lang) ? loadAsset("viewer-ko.json") : null;
         viewerKo = (pack != null ? pack : "{}").getBytes(StandardCharsets.UTF_8);
         settingsJs = loadAsset("settings-tab.js");
-        gameJs = loadAsset("game-mode.js");
+        gameJs = loadAsset("host-input.js") + "\n" + loadAsset("game-mode.js");
 
         if (!TextUtils.isEmpty(startServer)) {
             String url = normalizeUrl(startServer);
@@ -237,9 +239,9 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Общая логика кнопки «назад»: настройки → скрыть плашку → выход (поведение прежнее). */
+    /** Общая логика кнопки «назад»: настройки → игровой режим → скрыть плашку → выход. */
     private void handleBack() {
-        if (overlayOpen) {
+        if (overlayOpen || gameMode) {
             webView.evaluateJavascript("window.__trCloseSettings && window.__trCloseSettings();", null);
             overlayOpen = false;
             return;
@@ -407,6 +409,15 @@ public class MainActivity extends Activity {
     }
 
     void setOverlayOpen(boolean open) { overlayOpen = open; }
+
+    /** Game mode: a thumb that starts at the edge of the screen must not count as the Back gesture. */
+    void setGameMode(boolean on) {
+        gameMode = on;
+        if (Build.VERSION.SDK_INT >= 29) {
+            Rect everywhere = new Rect(0, 0, 10000, 10000); // also after the phone was turned or unfolded
+            webView.setSystemGestureExclusionRects(on ? Collections.singletonList(everywhere) : Collections.<Rect>emptyList());
+        }
+    }
 
     void onInjected() {
         injectedForCurrentLoad = true;
@@ -733,6 +744,8 @@ public class MainActivity extends Activity {
         public void onPageStarted(WebView view, String url, Bitmap favicon) {
             super.onPageStarted(view, url, favicon);
             currentOrigin = originOf(url);
+            overlayOpen = false;
+            setGameMode(false);
         }
 
         @Override
@@ -872,7 +885,6 @@ public class MainActivity extends Activity {
                     webView = createWebView();
                     rootLayout.addView(webView, 0, new FrameLayout.LayoutParams(
                             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-                    overlayOpen = false;
                     injectedForCurrentLoad = false;
                     reloadCurrent();
                 }

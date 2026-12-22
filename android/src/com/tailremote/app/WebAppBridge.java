@@ -63,6 +63,14 @@ public class WebAppBridge {
     }
 
     @JavascriptInterface
+    public void gameMode(final boolean on) {
+        if (!activity.isTrustedOrigin()) return;
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() { activity.setGameMode(on); }
+        });
+    }
+
+    @JavascriptInterface
     public void reload() {
         if (!activity.isTrustedOrigin()) return;
         activity.runOnUiThread(new Runnable() {

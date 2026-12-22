@@ -100,7 +100,6 @@
     '.trPanelHost input[type=number],.trPanelHost input[type=text],.trPanelHost select{background-color:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:9px;color:#f4f4f5;padding:8px 10px;font-size:14px;outline:none;min-height:38px}',
     '.trPanelHost input[type=number]{width:96px;text-align:right}',
     '.trPanelHost input[type=number]:focus,.trPanelHost select:focus{border-color:var(--accent)}',
-    '.trPanelHost .trNote{font-size:12px;color:#fbbf24;margin:4px 0 0;line-height:1.45}',
     '.trPanelHost .trPlaceholder{font-size:12.5px;color:var(--faint);padding:4px 0}',
     '.trCorner{position:fixed;z-index:2147483600;width:44px;height:44px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(18,18,22,.62);-webkit-backdrop-filter:blur(12px) saturate(140%);backdrop-filter:blur(12px) saturate(140%);color:#f4f4f5;box-shadow:0 8px 32px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.6;transition:opacity .2s;-webkit-tap-highlight-color:transparent;padding:0;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}',
     '.trCorner:active,.trCorner.trVisible{opacity:1}',
@@ -272,8 +271,6 @@
   var hydrating = false;
   var suppressPanelClose = false;
   var panelBound = false;
-  var streamFpsInput = null;
-  var streamBitrateInput = null;
 
   // ---------------------------------------------------------------- угловая кнопка
 
@@ -325,72 +322,6 @@
     return host.childElementCount > 0;
   }
 
-  function clampNumberInput(input, min, max) {
-    if (!input) return;
-    var raw = String(input.value).trim();
-    if (!raw) return;
-    var v = parseInt(raw, 10);
-    if (isNaN(v)) return;
-    var next = Math.min(max, Math.max(min, v));
-    if (String(next) !== String(input.value)) {
-      input.value = String(next);
-      try { input.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) { /* ignore */ }
-    }
-  }
-
-  /** min/max поля (если объявлены на странице) должны попадать в ожидаемый диапазон. */
-  function rangeCompatible(input, min, max) {
-    var lo = parseFloat(input.getAttribute('min'));
-    var hi = parseFloat(input.getAttribute('max'));
-    if (!isNaN(lo) && (lo < min || lo > max)) return false;
-    if (!isNaN(hi) && (hi < min || hi > max)) return false;
-    return true;
-  }
-
-  function postProcessStream(host) {
-    streamFpsInput = null;
-    streamBitrateInput = null;
-    var inputs = host.querySelectorAll('input[type="number"]');
-    if (inputs.length) {
-      var fps = inputs[0];
-      var bitrate = inputs.length > 1 ? inputs[1] : null;
-      // Если страница изменилась и поля объявляют чужие диапазоны — не переопределяем и не клампим.
-      if (!rangeCompatible(fps, 1, 120) || (bitrate && !rangeCompatible(bitrate, 1, 50))) {
-        console.warn('[TailRemote] Unexpected stream fields, their ranges are left unchanged');
-        return;
-      }
-      streamFpsInput = fps;
-      fps.setAttribute('min', '1');
-      fps.setAttribute('max', '120');
-      fps.setAttribute('step', '1');
-      fps.title = T('1–120 fps');
-      if (bitrate) {
-        streamBitrateInput = bitrate;
-        bitrate.setAttribute('min', '1');
-        bitrate.setAttribute('max', '50');
-        bitrate.setAttribute('step', '1');
-        bitrate.title = T('1–50 Mbps');
-      }
-      // Сохранённые ранее значения вне диапазона приводим к допустимым.
-      setTimeout(function () {
-        if (!fps.isConnected) return;
-        clampNumberInput(fps, 1, 120);
-        if (streamBitrateInput && streamBitrateInput.isConnected) {
-          clampNumberInput(streamBitrateInput, 1, 50);
-        }
-      }, 600);
-    }
-    if (!inputs.length) return; // the official viewer has no FPS and bitrate fields
-    // Подсказка о допустимых диапазонах.
-    var hint = host.querySelector('p.sub');
-    var note = el('p', {
-      class: 'trNote',
-      text: T('FPS 1–120, bitrate 1–50 Mbps. Changes apply immediately.')
-    });
-    if (hint && hint.parentNode) hint.parentNode.insertBefore(note, hint.nextSibling);
-    else host.appendChild(note);
-  }
-
   function hydratePanels() {
     if (!overlay || !overlay.classList.contains('trOpen') || hydrating) return;
     var p = viewerPanelEl();
@@ -408,7 +339,6 @@
         try { qBtn.click(); } catch (e) { /* ignore */ }
         if (p.open && takeContent(streamHost)) {
           streamOk = true;
-          postProcessStream(streamHost);
           translateTree(streamHost);
         }
       }
@@ -569,6 +499,11 @@
     overlayBody = body;
     overlay.appendChild(body);
 
+    // the iPhone has no Back button
+    if (A && typeof A.home === 'function') {
+      body.appendChild(el('button', { class: 'trBtn trBtnBlock', text: '‹  ' + T('My Devices'), style: 'margin-bottom:14px', onclick: function () { call('home'); } }));
+    }
+
     // --- секция «Сервер»
     var secServer = el('section', { class: 'trSec' });
     secServer.appendChild(el('h2', { text: T('Server') }));
@@ -669,19 +604,6 @@
       displayHost = displayFold.host;
       body.appendChild(displayFold.details);
     }
-
-    // Фиксация FPS 1–120 и битрейта 1–50 до того, как обработчик просмотрщика прочитает значение.
-    streamHost.addEventListener('change', function (e) {
-      var t = e.target;
-      if (!t || (t !== streamFpsInput && t !== streamBitrateInput)) return;
-      if (!String(t.value).trim()) return;
-      var v = parseInt(t.value, 10);
-      if (isNaN(v)) return;
-      var min = 1;
-      var max = t === streamFpsInput ? 120 : 50;
-      var next = Math.min(max, Math.max(min, v));
-      if (String(next) !== String(t.value)) t.value = String(next);
-    }, true);
 
     // --- секция «Приложение»
     var secApp = el('section', { class: 'trSec' });

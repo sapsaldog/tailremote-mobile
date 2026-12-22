@@ -13,7 +13,7 @@ const path = require('path');
 const vm = require('vm');
 
 const SHARED = path.join(__dirname, '..');
-const SCRIPTS = ['settings-tab.js', 'game-mode.js'];
+const SCRIPTS = ['settings-tab.js', 'host-input.js', 'game-mode.js'];
 const LANGS = ['ko', 'ru'];
 
 const errors = [];
