@@ -3,6 +3,24 @@
 Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 номера версий — семантические (major.minor).
 
+## [1.1-sapsaldog.1] — 2026-12-22
+
+Fork of 1.1 (sapsaldog/tailremote-custom). Android app only. / 1.1을 고친 포크이며 안드로이드 앱만 바뀌었습니다.
+
+### Added / 추가
+
+- Korean and English for every screen: home, errors, certificate dialogs, QR scanner, settings, game mode and the
+  viewer itself. Russian stays. The app follows the phone's language; Android 13+ also has a choice on the home screen
+  and in the system settings. / 모든 화면의 한국어·영어, 언어 선택.
+- **My Devices** on the home screen: computers on the tailnet that run TailRemote, with status, latency and a
+  Connect button. / 첫 화면의 내 기기 목록과 연결 버튼.
+- `android/build-apk.sh`: the build for macOS and Linux, with the same steps as `build-apk.ps1`.
+- Tests for the device list (`android/tests/DeviceTest.java`) and for the translations (`android/tests/i18n-check.js`).
+
+### Changed / 변경
+
+- App icon: the official TailRemote icon (© LewisOrton, AGPL-3.0), also as a themed icon. / 공식 TailRemote 아이콘.
+
 ## [1.1] — 2026-12-21
 
 Версия подготовлена по итогам ревью сборки 1.0: устранены все замечания

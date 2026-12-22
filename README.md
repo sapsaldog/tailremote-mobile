@@ -1,3 +1,55 @@
+# TailRemote Custom – 한국어·영어 포크 / Korean & English fork
+
+> **비공식 수정판입니다. This is an unofficial, modified version.**
+> 원본 / Based on: [Hamalekk/tailremote-custom](https://github.com/Hamalekk/tailremote-custom) 1.1,
+> [LewisOrton/tailremote](https://github.com/LewisOrton/tailremote) (© LewisOrton). 라이선스 / Licence: AGPL-3.0.
+> 고친 날짜 / Modified: 2026-12-22. 고친 내용 / Changes: `android/`, [CHANGELOG.md](CHANGELOG.md).
+
+## 한국어
+
+안드로이드 앱(`android/`)만 고쳤습니다. PC용 파일(`pc/`)은 원본 그대로입니다.
+
+- **언어**: 러시아어만 있던 화면에 한국어와 영어를 넣었습니다. 폰 언어를 따라가고, Android 13 이상에서는
+  첫 화면 맨 아래에서 직접 고를 수도 있습니다.
+- **내 기기**: TailRemote가 켜진 컴퓨터를 Tailscale 네트워크에서 찾아 첫 화면에 보여 주고, 기기마다
+  연결 버튼을 둡니다. 저장된 서버, 주소 입력, QR 스캔은 그대로 있습니다.
+- **아이콘**: 공식 TailRemote 아이콘을 씁니다.
+- **빌드 스크립트**: macOS와 Linux에서 쓰는 `android/build-apk.sh`를 추가했습니다.
+
+내 기기 목록은 이렇게 채워집니다. 안드로이드 앱은 Tailscale 앱의 기기 목록을 읽을 수 없어서, 이미 아는 컴퓨터나
+같은 Wi-Fi에서 스스로를 알리는 컴퓨터에 물어봅니다(`/api/device`, `/api/peers`). 그래서 처음 한 번은
+주소를 직접 입력해 연결하거나, 컴퓨터와 같은 Wi-Fi에서 앱을 열어야 합니다. 그다음부터는 목록이 저장됩니다.
+
+## English
+
+Only the Android app (`android/`) is changed. The PC files (`pc/`) are the same as in the original.
+
+- **Languages**: Korean and English next to Russian. The app follows the phone's language; on Android 13 and
+  newer you can also choose it at the bottom of the home screen.
+- **My Devices**: the home screen lists the computers on your Tailscale network that run TailRemote, each with
+  a Connect button. Saved servers, the address field and the QR scanner work as before.
+- **Icon**: the official TailRemote icon.
+- **Build script** for macOS and Linux: `android/build-apk.sh`.
+
+How the list is filled: an Android app cannot read the device list of the Tailscale app, so it asks the computers it
+already knows, or those that announce themselves on the same Wi-Fi (`/api/device`, `/api/peers`). The first time,
+connect to one computer by address or open the app on the same Wi-Fi. After that the list is remembered.
+
+## 빌드 / Build
+
+```bash
+cd android
+./build-apk.sh --version 1.1-sapsaldog.1 --version-code 1001   # → android/build/
+```
+
+JDK 17+, Android SDK `platforms;android-34`, `build-tools;34.0.0`. 기본 서명 키는 저장소에 공개된
+`debug.keystore`라서 원본 1.1 위에 그대로 업데이트됩니다. / By default the APK is signed with the public
+`debug.keystore` of this repository, so it installs over the original 1.1 as an update.
+
+---
+
+*아래는 원본 README입니다 (러시아어). / The original README follows (Russian).*
+
 # TailRemote Custom — версия 1.1
 
 Кастомная сборка [TailRemote](https://github.com/LewisOrton/tailremote) —
