@@ -2,44 +2,43 @@
 
 **English** · [한국어](README.ko.md) · [Русский](README.ru.md)
 
-An Android app and a modified Windows host for [TailRemote](https://github.com/LewisOrton/tailremote), the remote desktop that runs over Tailscale.
+Apps for Android and iPhone for [TailRemote](https://github.com/LewisOrton/tailremote), the remote desktop that runs over Tailscale. The computer (macOS, Windows or Linux) needs only the official TailRemote program, called the host.
 
 > **Unofficial, modified version.** This is a fork of [Hamalekk/tailremote-custom](https://github.com/Hamalekk/tailremote-custom) 1.1, changed on 2026-12-22. It is not affiliated with the TailRemote project. All changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
-## What this fork adds
+## What the apps do
 
-The changes are in the Android app. The source of the Windows host is the same as in Hamalekk's version.
+The apps open the TailRemote viewer of your computer and add to it:
 
-- **Languages:** Korean and English next to Russian, on every screen. The app follows the phone's language. On Android 13 and newer you can also choose a language at the bottom of the home screen.
-- **My Devices:** the home screen lists the computers on your Tailscale network that run TailRemote, each with its status and a Connect button. Saved servers, the address field and the QR scanner work as before.
-- **Icon:** the official TailRemote icon.
-- **Build script** for macOS and Linux.
-- **Signing key:** the key of the original APK is public in its repository, so anyone can sign an update with it. The [releases](https://github.com/sapsaldog/tailremote-custom/releases) here are signed with a private key.
+- **My Devices:** the home screen lists the computers on your Tailscale network that run TailRemote, each with its status and a Connect button. You can also type an address, scan a QR code or tap a recent connection.
+- **Settings on top of the picture:** server, sound, stream and displays in one place.
+- **Game mode:** a joystick, buttons and gestures for games. [More below](#game-mode).
+- **Languages:** English, Korean and Russian on every screen. The apps follow the phone's language. On Android 13 and newer you can also choose a language at the bottom of the home screen.
+- **Self-signed certificates,** which hosts use in the local network: the app remembers the fingerprint and blocks the connection if it changes.
 
 ### How My Devices finds computers
 
-An Android app cannot read the device list of the Tailscale app. Instead, it asks the computers it already knows and those that announce themselves on the same Wi-Fi. Each of them answers with the other computers it sees.
+An app cannot read the device list of the Tailscale app. Instead, it asks the computers it already knows and those that announce themselves on the same Wi-Fi. Each of them answers with the other computers it sees.
 
 So the first time, connect to one computer by address, or open the app on the same Wi-Fi as a computer with the official host. After that the list is saved.
 
-## Contents
+## Game mode
 
-| Folder | Contents |
-|---|---|
-| [`android/`](android/README.md) | Android app: source, build scripts, tests |
-| [`pc/`](pc/README.md) | Modified Windows host: source (`src/`), built web viewer (`Web/`), install script (`apply-pc.ps1`) |
+Game mode puts a joystick and buttons over the picture, which press keys and mouse buttons on the computer. Tap the gamepad button to turn it on; then press and hold it to open its settings. The round button below the gamepad decides what a finger on the picture does:
 
-## What works with which host
+- **Cursor:** the pointer follows the finger, a tap clicks.
+- **Camera:** a swipe turns the camera, a tap clicks.
 
-The host is the program that runs on the computer you connect to.
+The cursor, the joystick and the buttons are the same with every host. The camera depends on the computer, because the official hosts take positions of the pointer, not distances:
 
-| | Official host (macOS, Windows, Linux) | Modified Windows host (`pc/`) |
-|---|:---:|:---:|
-| Remote desktop, My Devices, saved servers, QR scanner | ✓ | ✓ |
-| FPS (1–120) and bitrate (1–50 Mbps) | – | ✓ |
-| Game mode | – | ✓ |
+- **Mac:** the camera turns without end, but not while a mouse button is held down. If a game needs both at once, put firing or aiming on a key in the settings of the game.
+- **Windows and Linux:** the camera stops when the pointer reaches the edge of the screen. First-person games do not work properly there. Games with a visible pointer and games that need only the keyboard are not affected.
+
+Game mode has not been tried in real games yet. [android/README.md](android/README.md#game-mode) describes it in detail.
 
 ## Install
+
+On the computer you need the [official TailRemote](https://github.com/LewisOrton/tailremote#quick-start).
 
 ### Android
 
@@ -50,15 +49,19 @@ The host is the program that runs on the computer you connect to.
    - Tailscale: `https://machine-name.ts.net:7443`
    - Local network: `https://ip-address:7444`
 
-For game mode, tap the gamepad button. Press and hold it to open its settings. The button appears only when you are connected to the modified Windows host.
+### iPhone and iPad
 
-### Windows host (optional)
+There is no ready-made file in the releases. Outside the App Store and TestFlight, an iPhone runs only apps that were signed for that very device, so you build the app yourself with Xcode on a Mac: [ios/README.md](ios/README.md). It needs iOS 17 or newer.
 
-You need this only for game mode and for the FPS and bitrate settings.
+The TailRemote project also has native apps of its own, among them for iPad and iOS. You can sign up for the test version (TestFlight) at <https://tailremote.com/apps>.
 
-1. Install the official TailRemote 2.3.2 or newer. The script replaces files of the installed program.
-2. [Build `TailRemote.exe`](pc/README.md#build-from-source) and copy it to `pc\`.
-3. Run `pc\apply-pc.ps1`. It asks for administrator rights, backs up the installed files, replaces `TailRemote.exe` and `Web`, compares the SHA-256 of every file and restarts the service. If something fails, it restores the backup by itself.
+## Contents
+
+| Folder | Contents |
+|---|---|
+| [`android/`](android/README.md) | Android app: source, build scripts, tests |
+| [`ios/`](ios/README.md) | iPhone and iPad app: Xcode project, source, tests |
+| [`shared/`](shared/README.md) | What both apps add to the viewer: settings, game mode, texts |
 
 ## Build
 
@@ -72,23 +75,24 @@ cd android
 
 **Android, on Windows:** `android\build-apk.ps1` from the original version. It has not been tested with this fork.
 
-**Windows host:** see [pc/README.md](pc/README.md#build-from-source).
-
 Your build is signed with your computer's own Android debug key, so it does not install over a release from here. Uninstall the release first. [android/README.md](android/README.md#build-from-source) explains how to use another key.
 
-## What Hamalekk's version changed
+**iPhone and iPad:** see [ios/README.md](ios/README.md).
 
-Compared with the official TailRemote 2.3.2. Details are in [`android/README.md`](android/README.md) and [`pc/README.md`](pc/README.md).
+## Differences from the original
 
-- **Web viewer:** fields for FPS and bitrate instead of the Mode switch (Maxxing / Data Saver), relative mouse movement, touch input, a signal that tells whether the cursor is visible, and a playback buffer that follows round-trip time and packet loss.
-- **Windows host:** smoothed relative mouse movement, a key frame at least every 4 seconds, fewer retransmissions on lossy connections, a panel that is always dark, and a sharp black-on-white QR code.
-- **Android app:** home screen with recent connections, QR scanner, settings on top of the stream, and a game mode with full-screen gestures, a virtual joystick and on-screen buttons.
-- **Security:** the fingerprint of a self-signed certificate is remembered on first use, and the connection is blocked if it changes. The JavaScript bridge checks the origin of every call.
-- **Updates:** the host no longer updates itself in the background, because an official update would overwrite the changes.
+- **No modified host.** Hamalekk's version also contains a modified Windows host, which its game mode and its FPS and bitrate settings need. This fork removed it. It is still in the [original repository](https://github.com/Hamalekk/tailremote-custom).
+- **Game mode** is rewritten for the official hosts.
+- **New:** the iPhone app, My Devices, Korean and English, a build script for macOS and Linux.
+- **Icon:** the official TailRemote icon.
+- **Signing key:** the key of the original APK is public in its repository, so anyone can sign an update with it. The [releases](https://github.com/sapsaldog/tailremote-custom/releases) here are signed with a private key.
+
+The recent connections, the QR scanner, the settings on top of the picture and the certificate check come from the original.
 
 ## Licence
 
-- TailRemote is © LewisOrton, **AGPL-3.0**. `pc/src/` is a derivative work under the same licence, see [LICENSE](LICENSE). The app icon and the Korean texts of the viewer also come from TailRemote.
-- The Android wrapper (`android/`) may be used freely. When you distribute it, keep the AGPL terms of the viewer in mind.
-- QR decoder: ZXing core, Apache License 2.0.
+- This repository is under the **AGPL-3.0**, see [LICENSE](LICENSE).
+- TailRemote is © LewisOrton, AGPL-3.0. The apps load its viewer from your computer. The app icon and the Korean texts of the viewer also come from TailRemote.
+- The original Android app is by Hamalekk, who allows its free use. When you distribute it, keep the AGPL terms of the viewer in mind.
+- QR decoder of the Android app: ZXing core, Apache License 2.0.
 - The licence texts are in [`android/assets/licenses/`](android/assets/licenses) and inside the APK.
