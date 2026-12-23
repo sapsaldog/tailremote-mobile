@@ -64,9 +64,10 @@ final class Device {
             out.put(r.url, new Device(r.url, r.name, r.status, NO_LATENCY, seen));
         }
         for (Device p : probed) {
-            // a report carries the name shown in the Tailscale console, the computer itself only its own
-            Device r = out.get(p.url);
-            out.put(p.url, new Device(p.url, r != null ? r.name : p.name, Status.ONLINE, p.latencyMs, now));
+            // A report carries the name shown in the Tailscale console, the computer itself only its own.
+            // The name from the last search stays while the reports are on their way.
+            Device named = out.containsKey(p.url) || finished ? out.get(p.url) : before.get(p.url);
+            out.put(p.url, new Device(p.url, named != null ? named.name : p.name, Status.ONLINE, p.latencyMs, now));
         }
         for (Device k : before.values()) {
             if (out.containsKey(k.url)) continue;

@@ -111,6 +111,8 @@ public class DeviceTest {
         Device self = new Device(url("mac"), "Someone's Mac", Device.Status.ONLINE, 5, 0);
         eq(Device.merge(NONE, Arrays.asList(renamed), Arrays.asList(self), NOW, true).get(0).name, "Studio", "the name of the report is kept");
         eq(Device.merge(NONE, NONE, Arrays.asList(self), NOW, true).get(0).name, "Someone's Mac", "without a report the own name is shown");
+        eq(Device.merge(Arrays.asList(renamed), NONE, Arrays.asList(self), NOW, false).get(0).name, "Studio", "while the reports are missing, the name of the last search stays");
+        eq(Device.merge(Arrays.asList(renamed), NONE, Arrays.asList(self), NOW, true).get(0).name, "Someone's Mac", "... but not longer");
 
         // later searches
         List<Device> known = Arrays.asList(device("a", Device.Status.CHECKING, -1, NOW - HOUR), device("b", Device.Status.CHECKING, -1, NOW - HOUR));
