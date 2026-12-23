@@ -43,8 +43,9 @@
     '#trSettingsRoot.trOpen{display:flex}',
     '@keyframes trIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}',
     /* Сброс отступов только для собственных элементов: содержимое встроенных
-       панелей просмотрщика (.trPanelHost) сохраняет свои стили из style.css. */
-    '#trSettingsRoot *:not(.trPanelHost):not(.trPanelHost *){box-sizing:border-box;margin:0}',
+       панелей просмотрщика (.trPanelHost) сохраняет свои стили из style.css.
+       :where, so that the rules below can set margins again. */
+    ':where(#trSettingsRoot *:not(.trPanelHost):not(.trPanelHost *)){box-sizing:border-box;margin:0}',
     '#trHead{display:flex;align-items:center;gap:10px;padding:calc(max(12px,env(safe-area-inset-top)) + 10px) 16px 12px;border-bottom:1px solid rgba(255,255,255,.08);flex:none}',
     '#trHead h1{font-size:18px;font-weight:600;flex:1}',
     '.trIconBtn{width:38px;height:38px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink,#f4f4f5);font-size:16px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none;font-family:inherit;-webkit-tap-highlight-color:transparent}',
