@@ -17,7 +17,7 @@
   var STORAGE_KEY = 'tailremote.gameMode.v1';
   var MAX_BUTTONS = 20;
   var LONG_PRESS_MS = 500;
-  var GESTURE_SLOP = 10;            // px: a finger that moves less is still tapping
+  var GESTURE_SLOP = 10;            // px: a finger that moves less still counts as a tap
   var GESTURE_HOLD_MS = 380;        // a finger that rests this long holds the left button
   var GESTURE_TAP_MS = 300;         // camera: a finger that rests longer does not click
   var MIN_PRESS_MS = 50;            // games look at the keys once per frame and could miss a shorter press
@@ -405,9 +405,9 @@
     '#gmLayoutBar{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top,0px));transform:translateX(-50%);display:none;align-items:center;gap:10px;padding:7px 9px 7px 14px;border-radius:999px;background:rgba(17,17,20,.92);border:1px solid rgba(251,191,36,.45);box-shadow:0 10px 30px rgba(0,0,0,.5);pointer-events:auto;white-space:nowrap;font-size:13px;color:#fde68a;z-index:6;max-width:94vw}',
     '#gmLayer.gmLayout #gmLayoutBar{display:flex}',
     '#gmLayoutDone{padding:6px 14px;border-radius:999px;border:1px solid #fbbf24;background:#fbbf24;color:#1c1917;font-family:inherit;font-weight:700;font-size:13px;cursor:pointer;-webkit-tap-highlight-color:transparent}',
-    '#gmToast{position:fixed;left:50%;bottom:calc(max(26px,env(safe-area-inset-bottom,0px)) + 26px);transform:translate(-50%,10px);z-index:2147483645;padding:9px 16px;border-radius:20px;background:rgba(17,17,20,.94);border:1px solid rgba(255,255,255,.16);color:#f4f4f5;font:13.5px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;width:max-content;max-width:min(92vw,460px);text-align:center}',
+    '#gmToast{position:fixed;left:50%;bottom:calc(max(26px,env(safe-area-inset-bottom,0px)) + 26px);transform:translate(-50%,10px);z-index:2147483645;padding:9px 16px;border-radius:20px;background:rgba(17,17,20,.94);border:1px solid rgba(255,255,255,.16);color:#f4f4f5;font:13.5px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;width:max-content;max-width:min(92vw,460px);text-align:center;word-break:keep-all;overflow-wrap:anywhere}',
     '#gmToast.gmShow{opacity:1;transform:translate(-50%,0)}',
-    '#gmSettings{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483640;display:none;justify-content:center;background:rgba(9,9,12,.86);-webkit-backdrop-filter:blur(14px) saturate(130%);backdrop-filter:blur(14px) saturate(130%);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#f4f4f5;-webkit-tap-highlight-color:transparent}',
+    '#gmSettings{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483640;display:none;justify-content:center;background:rgba(9,9,12,.86);-webkit-backdrop-filter:blur(14px) saturate(130%);backdrop-filter:blur(14px) saturate(130%);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#f4f4f5;word-break:keep-all;overflow-wrap:anywhere;-webkit-tap-highlight-color:transparent}',
     '#gmSettings *{box-sizing:border-box}',
     '#gmSettings.gmOpen{display:flex}',
     '#gmSettings .gmSheet{width:min(720px,100%);height:100%;display:flex;flex-direction:column;background:#111114;border-left:1px solid rgba(255,255,255,.08);border-right:1px solid rgba(255,255,255,.08);animation:gmSheetIn .18s cubic-bezier(.22,1,.36,1)}',
@@ -472,14 +472,15 @@
   }
 
   function showToast(msg) {
-    if (!toastEl) return;
     toastEl.textContent = msg;
     toastEl.classList.add('gmShow');
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
-      toastTimer = null;
-      if (toastEl) toastEl.classList.remove('gmShow');
-    }, 2600);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, 2600);
+  }
+
+  function hideToast() {
+    clearTimeout(toastTimer);
+    toastEl.classList.remove('gmShow');
   }
 
   // ------------------------------------------------------------------ удержание клавиш
@@ -756,9 +757,12 @@
       f.x = e.clientX;
       f.y = e.clientY;
       if (finger.mode === 'tap' || finger.mode === 'two') {
-        if (Math.hypot(f.x - f.startX, f.y - f.startY) <= GESTURE_SLOP) return;
-        clearTimeout(fingerTimer);
-        finger.mode = finger.mode === 'two' ? 'scroll' : 'move';
+        if (Math.hypot(f.x - f.startX, f.y - f.startY) > GESTURE_SLOP) {
+          clearTimeout(fingerTimer);
+          finger.mode = finger.mode === 'two' ? 'scroll' : 'move';
+        } else if (state.aim !== 'camera') {
+          return; // the camera turns from the first pixel
+        }
       }
       if (finger.mode === 'scroll') host.scroll(-dx, -dy); // both fingers do this: twice their speed
       else if (state.aim === 'camera') look(dx, dy);
@@ -1370,6 +1374,7 @@
     if (settingsOpen) return;
     if (layoutMode) layoutMode = false;
     settingsOpen = true;
+    hideToast();
     releaseAllHolds();
     renderSettings();
     if (settingsEl) settingsEl.classList.add('gmOpen');

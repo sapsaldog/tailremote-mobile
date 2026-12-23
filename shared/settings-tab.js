@@ -39,7 +39,7 @@
   // ---------------------------------------------------------------- стили
 
   var CSS = [
-    '#trSettingsRoot{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483646;background:rgba(9,9,12,.97);-webkit-backdrop-filter:blur(18px) saturate(130%);backdrop-filter:blur(18px) saturate(130%);color:var(--ink,#f4f4f5);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;display:none;flex-direction:column;animation:trIn .18s cubic-bezier(.22,1,.36,1)}',
+    '#trSettingsRoot{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483646;background:rgba(9,9,12,.97);-webkit-backdrop-filter:blur(18px) saturate(130%);backdrop-filter:blur(18px) saturate(130%);color:var(--ink,#f4f4f5);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;word-break:keep-all;overflow-wrap:anywhere;display:none;flex-direction:column;animation:trIn .18s cubic-bezier(.22,1,.36,1)}',
     '#trSettingsRoot.trOpen{display:flex}',
     '@keyframes trIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}',
     /* Сброс отступов только для собственных элементов: содержимое встроенных
@@ -54,7 +54,7 @@
     '.trSec>h2{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--faint,#a1a1aa);margin-bottom:10px}',
     '.trRow{display:flex;align-items:center;gap:12px;padding:8px 0}',
     '.trRow>.trLabel{flex:1;font-size:14px;min-width:0}',
-    '.trSub{font-size:12px;color:var(--faint,#a1a1aa);margin-top:4px;line-height:1.45;word-break:break-word}',
+    '.trSub{font-size:12px;color:var(--faint,#a1a1aa);margin-top:4px;line-height:1.45}',
     '.trBtn{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink,#f4f4f5);border-radius:12px;padding:10px 14px;font-size:14px;font-weight:500;cursor:pointer;font-family:inherit;transition:background .15s,border-color .15s;-webkit-tap-highlight-color:transparent}',
     '.trBtn:active{background:rgba(255,255,255,.14)}',
     '.trBtnBlock{display:block;width:100%;text-align:left;margin-bottom:8px}',
