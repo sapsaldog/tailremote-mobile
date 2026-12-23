@@ -31,6 +31,8 @@ final class Viewer: NSObject {
     @ObservationIgnored private var unknownCertificate: String?
     @ObservationIgnored private var downloads: [WKDownload: URL] = [:]
     @ObservationIgnored private var downloaded: [URL] = []
+    @ObservationIgnored private var sharing: Task<Void, Never>?
+    @ObservationIgnored private weak var shareSheet: UIViewController?
 
     init(address: String, store: Store, goHome: @escaping () -> Void) {
         self.store = store
@@ -230,7 +232,7 @@ extension Viewer: WKNavigationDelegate {
         if action.shouldPerformDownload { return .download }
         // frames in the page may show what they want; new windows are handled by createWebViewWith
         guard action.targetFrame?.isMainFrame == true, let address = action.request.url?.absoluteString,
-              Address.origin(of: address) != serverOrigin else { return .allow }
+              address != "about:blank", Address.origin(of: address) != serverOrigin else { return .allow }
         openOutside(address)
         return .cancel
     }
@@ -269,13 +271,15 @@ extension Viewer: WKNavigationDelegate {
     private func loadFailed(_ error: NSError) {
         switch (error.domain, error.code) {
         case (NSURLErrorDomain, NSURLErrorCancelled), ("WebKitErrorDomain", 102):
-            break                       // replaced by the next load, opened outside or turned into a download
+            return                      // replaced by the next load, opened outside or turned into a download
         case (NSURLErrorDomain, NSURLErrorServerCertificateNotYetValid...NSURLErrorServerCertificateHasBadDate):
             certificateRefused()
         default:
             let details = error.localizedDescription
             fail(text("fail_load", error.code, details, store.server), log: "load error \(error.code): \(details) — \(store.server)")
         }
+        // WebKit keeps the page from before, which may be connected to another server
+        webView.loadHTMLString("", baseURL: nil)
     }
 
     // MARK: Certificates
@@ -346,7 +350,8 @@ extension Viewer: WKUIDelegate {
 
     /// Returns nil for "cancel", otherwise the text of the field, or "" without one.
     private func ask(_ title: String?, _ message: String, field: String? = nil, confirm: String, cancel: String? = nil) async -> String? {
-        await withCheckedContinuation { answer in
+        guard let top = await topController() else { return nil }
+        return await withCheckedContinuation { answer in
             let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
             if let field { alert.addTextField { $0.text = field } }
             if let cancel {
@@ -355,16 +360,18 @@ extension Viewer: WKUIDelegate {
             alert.addAction(UIAlertAction(title: confirm, style: .default) { [unowned alert] _ in
                 answer.resume(returning: alert.textFields?.first?.text ?? "")
             })
-            // the page waits for the answer, so there has to be one
-            if !present(alert) { answer.resume(returning: nil) }
+            top.present(alert, animated: true)
         }
     }
 
-    private func present(_ controller: UIViewController) -> Bool {
-        guard var top = webView.window?.rootViewController else { return false }
-        while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
-        top.present(controller, animated: true)
-        return controller.presentingViewController != nil
+    /// The controller that can show another one: waits for a dialog that is just coming or going. Nil if the web screen is closed.
+    private func topController() async -> UIViewController? {
+        while var top = webView.window?.rootViewController {
+            while let next = top.presentedViewController { top = next }
+            if !top.isBeingPresented, !top.isBeingDismissed { return top }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return nil
     }
 }
 
@@ -375,11 +382,16 @@ extension Viewer: WKDownloadDelegate {
     private static let downloadFolder = FileManager.default.temporaryDirectory.appending(path: "downloads")
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
-        download.delegate = self
+        started(download)
     }
 
     func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        started(download)
+    }
+
+    private func started(_ download: WKDownload) {
         download.delegate = self
+        downloads[download] = Self.downloadFolder           // its file is not known yet
     }
 
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL? {
@@ -410,13 +422,24 @@ extension Viewer: WKDownloadDelegate {
         shareDownloads()
     }
 
-    /// Opens the share sheet when nothing is on its way any more: files chosen together arrive one after the other.
+    /// Opens the share sheet when nothing has been on its way for a moment: files chosen together are shown together.
     private func shareDownloads() {
-        guard downloads.isEmpty, !downloaded.isEmpty else { return }
-        let sheet = UIActivityViewController(activityItems: downloaded, applicationActivities: nil)
-        sheet.popoverPresentationController?.sourceView = webView
-        sheet.popoverPresentationController?.sourceRect = CGRect(x: webView.bounds.midX, y: webView.bounds.midY, width: 0, height: 0)
-        sheet.popoverPresentationController?.permittedArrowDirections = []
-        if present(sheet) { downloaded = [] }
+        sharing?.cancel()
+        sharing = Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, downloads.isEmpty, !downloaded.isEmpty, shareSheet == nil,
+                  let top = await topController() else { return }
+            let sheet = UIActivityViewController(activityItems: downloaded, applicationActivities: nil)
+            downloaded = []
+            shareSheet = sheet
+            sheet.completionWithItemsHandler = { [weak self] _, _, _, _ in
+                self?.shareSheet = nil
+                self?.shareDownloads()              // what has arrived in the meantime
+            }
+            sheet.popoverPresentationController?.sourceView = webView
+            sheet.popoverPresentationController?.sourceRect = CGRect(x: webView.bounds.midX, y: webView.bounds.midY, width: 0, height: 0)
+            sheet.popoverPresentationController?.permittedArrowDirections = []
+            top.present(sheet, animated: true)
+        }
     }
 }

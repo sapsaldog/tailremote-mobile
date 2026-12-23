@@ -64,4 +64,14 @@
     if (url.indexOf('https://dl.tailremote.com/i18n/') !== 0) return fetch.apply(window, arguments);
     return Promise.resolve(new Response(JSON.stringify(app.viewerTexts), { headers: { 'Content-Type': 'application/json' } }));
   };
+
+  // Of several downloads started in the same moment, WebKit keeps only the last one. The viewer does that
+  // with files that were copied on the computer: start them one after the other.
+  var click = HTMLElement.prototype.click;
+  var lastDownload = 0;
+  HTMLAnchorElement.prototype.click = function () {
+    if (!this.download) return click.call(this);
+    lastDownload = Math.max(lastDownload + 200, Date.now());
+    setTimeout(click.bind(this), lastDownload - Date.now());
+  };
 })
