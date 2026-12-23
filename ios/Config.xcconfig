@@ -29,6 +29,9 @@ LOCALIZATION_PREFERS_STRING_CATALOGS = YES
 SWIFT_EMIT_LOC_STRINGS = NO
 STRING_CATALOG_GENERATE_SYMBOLS = NO
 
+// the tests and the description of the scripts in ../shared stay out of the app
+EXCLUDED_SOURCE_FILE_NAMES = */shared/tests/* */shared/tests/*/* */shared/README.md
+
 ALWAYS_SEARCH_USER_PATHS = NO
 LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks
 ENABLE_USER_SCRIPT_SANDBOXING = YES

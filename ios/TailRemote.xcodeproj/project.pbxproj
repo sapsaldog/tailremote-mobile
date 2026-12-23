@@ -18,16 +18,6 @@
 		7A1000000000000000000014 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
-/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		7A1000000000000000000020 /* Exceptions for "shared" folder in "TailRemote" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				"tests/i18n-check.js",
-			);
-			target = 7A1000000000000000000050 /* TailRemote */;
-		};
-/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
-
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		7A1000000000000000000021 /* TailRemote */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
@@ -36,9 +26,6 @@
 		};
 		7A1000000000000000000022 /* shared */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				7A1000000000000000000020 /* Exceptions for "shared" folder in "TailRemote" target */,
-			);
 			name = shared;
 			path = ../shared;
 			sourceTree = "<group>";

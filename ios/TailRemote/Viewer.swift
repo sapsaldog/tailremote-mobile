@@ -432,9 +432,9 @@ extension Viewer: WKDownloadDelegate {
             let sheet = UIActivityViewController(activityItems: downloaded, applicationActivities: nil)
             downloaded = []
             shareSheet = sheet
-            sheet.completionWithItemsHandler = { [weak self] _, _, _, _ in
-                self?.shareSheet = nil
-                self?.shareDownloads()              // what has arrived in the meantime
+            sheet.completionWithItemsHandler = { [self] _, _, _, _ in
+                shareSheet = nil
+                shareDownloads()                    // what has arrived in the meantime
             }
             sheet.popoverPresentationController?.sourceView = webView
             sheet.popoverPresentationController?.sourceRect = CGRect(x: webView.bounds.midX, y: webView.bounds.midY, width: 0, height: 0)
