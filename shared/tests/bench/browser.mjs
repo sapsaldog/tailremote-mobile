@@ -23,6 +23,60 @@ const FLAGS = [
 
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * What the bench needs of a page. Each browser adds
+ *   run(expression)                    the value of an expression, also of a promise
+ *   before(source)                     this script runs in every new document before everything else
+ *   open(url)                          goes there and waits until the page has loaded
+ *   phone(userAgent)                   a touch screen, and always in front
+ *   resize(width, height, safe)        safe: what the system covers, { top, right, bottom, left };
+ *                                      returns what of it the browser can do
+ *   touch(type, points)                'touchStart', 'touchMove', 'touchEnd' or 'touchCancel'; points: the
+ *                                      fingers that this is about, [{ id, x, y }]
+ *   key(down, code, key, keyCode)      a key of a real keyboard
+ *   screenshot(file), close()
+ */
+export class Page {
+  errors = []; // everything the page reports as an error
+
+  /** Runs a function (or an expression) in the page and returns its value. */
+  evaluate(what, ...args) {
+    return this.run(typeof what === 'function' ? `(${what})(...${JSON.stringify(args)})` : what);
+  }
+
+  /** Waits until the function returns something true, and returns that. */
+  async waitFor(text, what, { ms = 8000, args = [] } = {}) {
+    for (const end = Date.now() + ms; ;) {
+      const value = await this.evaluate(what, ...args);
+      if (value) return value;
+      if (Date.now() > end) throw new Error(`${text}: still not after ${ms / 1000} s`);
+      await sleep(25);
+    }
+  }
+}
+
+/** Sends numbered messages and hands out the answers. write(message) passes an object to the browser. */
+export class Calls {
+  waiting = new Map();
+  last = 0;
+
+  constructor(write) { this.write = write; }
+
+  send(method, params = {}, more = {}) {
+    return new Promise((resolve, reject) => {
+      this.waiting.set(++this.last, { resolve, reject, method });
+      this.write({ id: this.last, method, params, ...more });
+    });
+  }
+
+  answer({ id, result, error }) {
+    const call = this.waiting.get(id);
+    this.waiting.delete(id);
+    if (error) call?.reject(new Error(`${call.method}: ${error.message}`));
+    else call?.resolve(result);
+  }
+}
+
 export async function startChrome() {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'tr-bench-'));
   const chrome = spawn(CHROME, [...FLAGS, '--user-data-dir=' + profile, 'about:blank'], { stdio: 'ignore' });
@@ -46,35 +100,24 @@ export async function startChrome() {
 
   const socket = new WebSocket(address);
   await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = () => reject(new Error('No connection to Chrome')); });
-  const waiting = new Map();
+  const calls = new Calls((message) => socket.send(JSON.stringify(message)));
   const pages = new Map();
-  let lastId = 0;
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
-    if (message.id) {
-      const { resolve, reject, method } = waiting.get(message.id);
-      waiting.delete(message.id);
-      if (message.error) reject(new Error(`${method}: ${message.error.message}`));
-      else resolve(message.result);
-    } else {
-      pages.get(message.sessionId)?.onEvent(message.method, message.params);
-    }
+    if (message.id) calls.answer(message);
+    else pages.get(message.sessionId)?.onEvent(message.method, message.params);
   };
-  const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
-    waiting.set(++lastId, { resolve, reject, method });
-    socket.send(JSON.stringify({ id: lastId, method, params, sessionId }));
-  });
 
   // with this permission WebRTC uses every network address of the computer, also 127.0.0.1
-  await send('Browser.grantPermissions', { permissions: ['audioCapture'] });
+  await calls.send('Browser.grantPermissions', { permissions: ['audioCapture'] });
 
   return {
     async newPage() {
-      const { targetId } = await send('Target.createTarget', { url: 'about:blank', newWindow: true });
-      const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
-      const page = new Page((method, params) => send(method, params, sessionId), async () => {
+      const { targetId } = await calls.send('Target.createTarget', { url: 'about:blank', newWindow: true });
+      const { sessionId } = await calls.send('Target.attachToTarget', { targetId, flatten: true });
+      const page = new ChromePage((method, params) => calls.send(method, params, { sessionId }), async () => {
         pages.delete(sessionId);
-        await send('Target.closeTarget', { targetId });
+        await calls.send('Target.closeTarget', { targetId });
       });
       pages.set(sessionId, page);
       await Promise.all(['Page.enable', 'Runtime.enable', 'Log.enable'].map((method) => page.send(method)));
@@ -82,22 +125,21 @@ export async function startChrome() {
     },
     async close() {
       const ended = new Promise((resolve) => chrome.on('exit', resolve));
-      if (running) { send('Browser.close').catch(() => {}); await Promise.race([ended, sleep(2000)]); }
+      if (running) { calls.send('Browser.close').catch(() => {}); await Promise.race([ended, sleep(2000)]); }
       cleanUp();
     }
   };
 }
 
-class Page {
+class ChromePage extends Page {
   constructor(send, close) {
+    super();
     this.send = send;
     this.close = close;
-    this.errors = []; // everything the page reports as an error
-    this.listeners = [];
-    this.answers = [];
   }
 
   onEvent(method, params) {
+    if (method === 'Page.loadEventFired') this.loaded?.();
     if (method === 'Runtime.exceptionThrown') {
       const { exception, text } = params.exceptionDetails;
       this.errors.push('uncaught ' + (exception?.description || text).split('\n').slice(0, 2).join(' '));
@@ -106,40 +148,46 @@ class Page {
     } else if (method === 'Log.entryAdded' && params.entry.level === 'error') {
       this.errors.push(`${params.entry.text} ${params.entry.url || ''}`.trim());
     }
-    if (method === 'Fetch.requestPaused') {
-      const body = Buffer.from(this.answers.find((a) => params.request.url.startsWith(a.url)).json).toString('base64');
-      const responseHeaders = Object.entries({ 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }).map(([name, value]) => ({ name, value }));
-      this.send('Fetch.fulfillRequest', { requestId: params.requestId, responseCode: 200, responseHeaders, body }).catch(() => {});
-    }
-    this.listeners = this.listeners.filter((l) => l.method !== method || (l.resolve(params), false));
   }
 
-  /** Answers requests for this address with this text, instead of the network. */
-  answer(url, json) {
-    this.answers.push({ url, json });
-    return this.send('Fetch.enable', { patterns: this.answers.map((a) => ({ urlPattern: a.url + '*' })) });
-  }
-
-  once(method) {
-    return new Promise((resolve) => this.listeners.push({ method, resolve }));
-  }
-
-  /** Runs a function (or an expression) in the page and returns its value. */
-  async evaluate(what, ...args) {
-    const expression = typeof what === 'function' ? `(${what})(...${JSON.stringify(args)})` : what;
+  async run(expression) {
     const { result, exceptionDetails } = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
     if (exceptionDetails) throw new Error(exceptionDetails.exception?.description || exceptionDetails.text);
     return result.value;
   }
 
-  /** Waits until the function returns something true, and returns that. */
-  async waitFor(text, what, { ms = 8000, args = [] } = {}) {
-    for (const end = Date.now() + ms; ;) {
-      const value = await this.evaluate(what, ...args);
-      if (value) return value;
-      if (Date.now() > end) throw new Error(`${text}: still not after ${ms / 1000} s`);
-      await sleep(25);
-    }
+  before(source) {
+    return this.send('Page.addScriptToEvaluateOnNewDocument', { source });
+  }
+
+  async open(url) {
+    const loaded = new Promise((resolve) => { this.loaded = resolve; });
+    await this.send('Page.navigate', { url });
+    await loaded;
+  }
+
+  phone(userAgent) {
+    return Promise.all([
+      this.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }),
+      this.send('Emulation.setFocusEmulationEnabled', { enabled: true }),
+      this.send('Emulation.setUserAgentOverride', { userAgent, platform: /iPhone/.test(userAgent) ? 'iPhone' : 'Linux armv8l', acceptLanguage: 'en-US' })
+    ]);
+  }
+
+  async resize(width, height, safe = {}) {
+    await this.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, right: 0, bottom: 0, left: 0, ...safe } });
+    await this.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
+    return safe;
+  }
+
+  touch(type, points) {
+    // a cancelled touch is over for all fingers, and Chrome wants none in the list
+    const touchPoints = type === 'touchCancel' ? [] : points.map((p) => ({ ...p, radiusX: 10, radiusY: 10, force: 1 }));
+    return this.send('Input.dispatchTouchEvent', { type, touchPoints });
+  }
+
+  key(down, code, key, keyCode) {
+    return this.send('Input.dispatchKeyEvent', { type: down ? 'rawKeyDown' : 'keyUp', code, key, windowsVirtualKeyCode: keyCode });
   }
 
   async screenshot(file) {
