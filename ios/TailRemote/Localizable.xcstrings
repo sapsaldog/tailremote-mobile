@@ -973,19 +973,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tailscale: https://machine-name.ts.net:7443\nLocal network: https://ip-address:7444\n\nIf the host needs a token, add it to the address: https://host:7444/?token=your-token\n\nYou can change the address later with the settings button in the corner of the screen or the QR scanner next to the address field."
+            "value" : "Tailscale: https://machine-name.ts.net:7443\nLocal network: http://ip-address:7444\n\nIf the host needs a token, add it to the address: http://host:7444/?token=your-token\n\nYou can change the address later with the settings button in the corner of the screen or the QR scanner next to the address field."
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tailscale: https://기기-이름.ts.net:7443\n로컬 네트워크: https://IP-주소:7444\n\n호스트에 토큰이 필요하면 주소에 함께 입력하세요: https://호스트:7444/?token=토큰\n\n주소는 나중에 화면 모서리의 설정 버튼이나 입력란 옆의 QR 스캐너로 바꿀 수 있습니다."
+            "value" : "Tailscale: https://기기-이름.ts.net:7443\n로컬 네트워크: http://IP-주소:7444\n\n호스트에 토큰이 필요하면 주소에 함께 입력하세요: http://호스트:7444/?token=토큰\n\n주소는 나중에 화면 모서리의 설정 버튼이나 입력란 옆의 QR 스캐너로 바꿀 수 있습니다."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tailscale: https://имя-машины.ts.net:7443\nЛокальная сеть: https://ip-адрес:7444\n\nЕсли хост требует токен, укажите его в адресе: https://host:7444/?token=ваш-токен\n\nАдрес можно изменить позже — кнопка настроек в углу экрана или сканер QR-кода рядом с полем ввода."
+            "value" : "Tailscale: https://имя-машины.ts.net:7443\nЛокальная сеть: http://ip-адрес:7444\n\nЕсли хост требует токен, укажите его в адресе: http://host:7444/?token=ваш-токен\n\nАдрес можно изменить позже — кнопка настроек в углу экрана или сканер QR-кода рядом с полем ввода."
           }
         }
       }

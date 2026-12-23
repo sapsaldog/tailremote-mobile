@@ -25,7 +25,7 @@ With a free account the app opens for 7 days. After that, press **Run** again. W
 ## First start
 
 1. Turn on Tailscale on the iPhone and open TailRemote.
-2. iOS asks for access to devices in the local network. The app uses it to find hosts on the same Wi-Fi and to open addresses like `https://192.168.x.x:7444`.
+2. iOS asks for access to devices in the local network. The app uses it to find hosts on the same Wi-Fi and to open addresses like `http://192.168.x.x:7444`.
 3. Tap **Connect** next to a computer, type an address or scan the QR code that the host shows.
 
 **My Devices** asks a computer that the app knows for the others in your Tailscale network. If the list is empty, connect to one computer by its address first.
