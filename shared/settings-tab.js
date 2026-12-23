@@ -46,11 +46,11 @@
        панелей просмотрщика (.trPanelHost) сохраняет свои стили из style.css.
        :where, so that the rules below can set margins again. */
     ':where(#trSettingsRoot *:not(.trPanelHost):not(.trPanelHost *)){box-sizing:border-box;margin:0}',
-    '#trHead{display:flex;align-items:center;gap:10px;padding:calc(max(12px,env(safe-area-inset-top)) + 10px) 16px 12px;border-bottom:1px solid rgba(255,255,255,.08);flex:none}',
+    '#trHead{display:flex;align-items:center;gap:10px;padding:calc(max(12px,env(safe-area-inset-top)) + 10px) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));border-bottom:1px solid rgba(255,255,255,.08);flex:none}',
     '#trHead h1{font-size:18px;font-weight:600;flex:1}',
     '.trIconBtn{width:38px;height:38px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink,#f4f4f5);font-size:16px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none;font-family:inherit;-webkit-tap-highlight-color:transparent}',
     '.trIconBtn:active{background:rgba(255,255,255,.14)}',
-    '#trBody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 16px calc(max(20px,env(safe-area-inset-bottom)) + 28px);width:100%;max-width:600px;margin:0 auto}',
+    '#trBody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px max(16px,env(safe-area-inset-right)) calc(max(20px,env(safe-area-inset-bottom)) + 28px) max(16px,env(safe-area-inset-left));width:100%;max-width:calc(568px + max(16px,env(safe-area-inset-left)) + max(16px,env(safe-area-inset-right)));margin:0 auto}',
     '.trSec{background:rgba(20,20,24,.72);border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:14px;margin-bottom:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}',
     '.trSec>h2{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--faint,#a1a1aa);margin-bottom:10px}',
     '.trRow{display:flex;align-items:center;gap:12px;padding:8px 0}',
