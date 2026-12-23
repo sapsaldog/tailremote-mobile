@@ -5,15 +5,47 @@ Entries up to 1.1 come from the original version and are in Russian. / 1.1까지
 
 ## [1.1-sapsaldog.3] — 2026-12-22
 
+Game mode works with the official hosts now, so the app no longer needs the modified Windows host and this fork removed
+it. There is also an app for the iPhone and iPad. / 이제 공식 호스트에서도 게임 모드가 됩니다. 수정된 Windows 호스트는
+필요가 없어져서 이 포크에서 뺐습니다. 아이폰·아이패드용 앱도 생겼습니다.
+
+### Added / 추가
+
+- Game mode works with the official hosts; before, the gamepad button did nothing there. A round button below it
+  switches between cursor and camera. On a Mac the camera turns without end, but not while a mouse button is held down.
+  On Windows and Linux it stops at the edge of the screen. Not tried in real games yet. / 공식 호스트에서 게임 모드가
+  됩니다. 전에는 게임패드 버튼을 눌러도 반응이 없었습니다. 그 아래의 둥근 버튼으로 커서와 시점을 바꿉니다. Mac에서는
+  시점을 끝없이 돌릴 수 있지만 마우스 버튼을 누르고 있는 동안에는 돌아가지 않습니다. Windows와 Linux에서는 화면
+  끝에서 멈춥니다. 아직 실제 게임에서 시험해 보지는 않았습니다.
+- Game mode: tap with two fingers to right-click, move two fingers to scroll, and on-screen buttons for Right click and
+  Esc. / 게임 모드에서 두 손가락으로 탭하면 우클릭, 밀면 스크롤합니다. 우클릭과 Esc 버튼도 생겼습니다.
+- An app for the iPhone and iPad in `ios/`. You build it yourself with Xcode. / `ios/`에 아이폰·아이패드용 앱. Xcode로
+  직접 빌드해야 합니다.
+- `shared/tests/bench/` tests game mode in the official viewer, with a simulated host. / 공식 뷰어와 가상 호스트로 게임
+  모드를 시험하는 `shared/tests/bench/`.
+
+### Changed / 변경
+
+- The Back button leaves game mode first. Before, it ended the connection. / 뒤로 버튼을 누르면 먼저 게임 모드가
+  꺼집니다. 전에는 연결이 끊겼습니다.
+- A short tap on an on-screen button holds its key for at least 50 ms, so that games do not miss it. / 화면 버튼을 짧게
+  눌러도 키가 최소 50 ms 동안 눌려 있어서 게임이 입력을 놓치지 않습니다.
+- The scripts that the app adds to the viewer are in `shared/`, because both apps use them. / 앱이 뷰어에 더하는
+  스크립트는 두 앱이 함께 쓰도록 `shared/`로 옮겼습니다.
+
+### Removed / 삭제
+
+- The modified Windows host (`pc/`). It is still in the
+  [original repository](https://github.com/Hamalekk/tailremote-custom). / 수정된 Windows 호스트(`pc/`). 원본 저장소에는
+  그대로 있습니다.
+- What only that host could do: the FPS and bitrate fields, the stream settings of game mode, and touch input in place
+  of mouse gestures. / 그 호스트에서만 되던 기능: FPS·비트레이트 입력란, 게임 모드의 스트림 설정, 마우스 제스처 대신
+  쓰는 터치 입력.
+
 ### Fixed / 수정
 
-- The gamepad button appears only with the modified Windows host. Game mode does not work with an official host, so the
-  button did nothing there. / 게임패드 버튼은 수정된 Windows 호스트에 연결했을 때만 보입니다. 공식 호스트에서는 게임
-  모드가 되지 않아서 버튼을 눌러도 반응이 없었습니다.
 - "Update host" in the settings opens the update panel, which stayed hidden. / 설정의 '호스트 업데이트'를 누르면 업데이트
   창이 열립니다. 전에는 창이 숨겨진 채로 남아 있었습니다.
-- The note about the FPS and bitrate limits appears only when those fields exist. / FPS·비트레이트 범위 안내는 그 입력란이
-  있을 때만 나옵니다.
 
 ## [1.1-sapsaldog.2] — 2026-12-22
 
