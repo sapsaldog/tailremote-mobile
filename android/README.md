@@ -56,6 +56,7 @@ The round button below the gamepad switches between two ways to use the picture.
 | Tap with two fingers | Right click | – |
 | Move two fingers | Scrolls | – |
 
+- Two quick taps are a double click, even if the second one is a little beside the first.
 - Use the cursor for menus and for games with a visible pointer. Use the camera for games in which the mouse turns the view.
 - To hold a mouse button down in camera mode, use the on-screen buttons.
 - Fingers on the joystick and the buttons are tracked separately, so you can walk, look around and press a button at the same time.
