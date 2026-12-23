@@ -655,12 +655,12 @@
     var secAbout = el('section', { class: 'trSec' });
     secAbout.appendChild(el('h2', { text: T('About') }));
     secAbout.appendChild(el('div', { class: 'trSub', text: T('TailRemote for {platform} {version} — a wrapper around the TailRemote web viewer.', { platform: cfg.platform || 'Android', version: cfg.version || '' }) }));
-    secAbout.appendChild(el('div', { class: 'trSub', text: T('Modified version based on TailRemote Custom by Hamalekk (AGPL-3.0). Source code: github.com/sapsaldog/tailremote-custom') }));
+    secAbout.appendChild(el('div', { class: 'trSub', text: T('Modified version based on TailRemote Custom by Hamalekk (AGPL-3.0). Source code: github.com/sapsaldog/tailremote-mobile') }));
     secAbout.appendChild(el('div', { class: 'trSub', text: T('Built-in viewer: LewisOrton/tailremote (AGPL-3.0).') }));
     secAbout.appendChild(el('button', {
       class: 'trBtn trBtnBlock',
       text: T('Open project page'),
-      onclick: function () { call('openUrl', 'https://github.com/sapsaldog/tailremote-custom'); },
+      onclick: function () { call('openUrl', 'https://github.com/sapsaldog/tailremote-mobile'); },
       style: 'margin-top:10px;margin-bottom:0'
     }));
     body.appendChild(secAbout);

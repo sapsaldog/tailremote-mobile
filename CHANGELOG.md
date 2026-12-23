@@ -3,6 +3,13 @@
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 Entries up to 1.1 come from the original version and are in Russian. / 1.1까지는 원본의 기록이라 러시아어입니다.
 
+## [Unreleased]
+
+### Changed / 변경
+
+- The repository is called `tailremote-mobile` now. The old address leads to the new one. / 저장소 이름이
+  `tailremote-mobile`로 바뀌었습니다. 옛 주소로 들어와도 새 주소로 연결됩니다.
+
 ## [1.1-sapsaldog.3] — 2026-12-22
 
 Game mode works with the official hosts now, so the app no longer needs the modified Windows host and this fork removed

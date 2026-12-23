@@ -1,4 +1,4 @@
-# TailRemote Custom
+# TailRemote Mobile
 
 [English](README.md) · **한국어** · [Русский](README.ru.md)
 
@@ -43,7 +43,7 @@ Tailscale 네트워크에서 쓰는 원격 데스크톱 [TailRemote](https://git
 ### 안드로이드
 
 1. Hamalekk의 원본 앱이 깔려 있으면 먼저 삭제합니다. 서명 키가 달라서 그 위에 업데이트되지 않습니다. 저장된 서버도 함께 지워집니다.
-2. [최신 릴리스](https://github.com/sapsaldog/tailremote-custom/releases/latest)에서 APK를 내려받아 폰에서 엽니다(Android 8 이상). 시스템이 물어보면 알 수 없는 출처의 앱 설치를 허용하세요. 그다음 릴리스부터는 그대로 업데이트됩니다.
+2. [최신 릴리스](https://github.com/sapsaldog/tailremote-mobile/releases/latest)에서 APK를 내려받아 폰에서 엽니다(Android 8 이상). 시스템이 물어보면 알 수 없는 출처의 앱 설치를 허용하세요. 그다음 릴리스부터는 그대로 업데이트됩니다.
 3. 폰에서 Tailscale을 켜고 TailRemote를 엽니다.
 4. 컴퓨터 옆의 **연결**을 누릅니다. 주소를 직접 입력하거나 호스트에 표시된 QR 코드를 스캔해도 됩니다.
    - Tailscale: `https://기기-이름.ts.net:7443`
@@ -85,7 +85,7 @@ cd android
 - **게임 모드:** 공식 호스트에서 되도록 다시 만들었습니다.
 - **새로 넣은 것:** 아이폰 앱, 내 기기, 한국어와 영어, macOS·Linux용 빌드 스크립트.
 - **아이콘:** 공식 TailRemote 아이콘을 씁니다.
-- **서명 키:** 원본 APK의 서명 키는 저장소에 공개돼 있어서 누구나 그 키로 업데이트를 만들 수 있습니다. 이 포크의 [릴리스](https://github.com/sapsaldog/tailremote-custom/releases)는 공개하지 않은 키로 서명합니다.
+- **서명 키:** 원본 APK의 서명 키는 저장소에 공개돼 있어서 누구나 그 키로 업데이트를 만들 수 있습니다. 이 포크의 [릴리스](https://github.com/sapsaldog/tailremote-mobile/releases)는 공개하지 않은 키로 서명합니다.
 
 최근 연결, QR 스캐너, 화면 위에 뜨는 설정, 인증서 확인은 원본에서 온 기능입니다.
 

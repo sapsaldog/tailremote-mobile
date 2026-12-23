@@ -89,7 +89,7 @@ TailRemote 2.4.0에 맞춰 만들었습니다. 이후 버전에서 입력을 보
 
 ## 설치
 
-[최신 릴리스](https://github.com/sapsaldog/tailremote-custom/releases/latest)에서 APK를 내려받거나 [직접 빌드](#소스에서-빌드)하세요. 폰은 Android 8 이상이어야 합니다.
+[최신 릴리스](https://github.com/sapsaldog/tailremote-mobile/releases/latest)에서 APK를 내려받거나 [직접 빌드](#소스에서-빌드)하세요. 폰은 Android 8 이상이어야 합니다.
 
 1. 시스템이 물어보면 알 수 없는 출처의 앱 설치를 허용합니다.
 2. 안드로이드는 새 APK의 서명 키가 같을 때만 앱을 업데이트합니다. 릴리스끼리는 그대로 업데이트됩니다. 원본 앱(1.0, 1.1)이나 직접 빌드한 앱이 깔려 있으면 먼저 삭제한 뒤 릴리스를 설치하세요. 저장된 서버도 함께 지워집니다.

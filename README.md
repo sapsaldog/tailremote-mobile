@@ -1,4 +1,4 @@
-# TailRemote Custom
+# TailRemote Mobile
 
 **English** · [한국어](README.ko.md) · [Русский](README.ru.md)
 
@@ -43,7 +43,7 @@ On the computer you need the [official TailRemote](https://github.com/LewisOrton
 ### Android
 
 1. If Hamalekk's original app is on the phone, uninstall it first. It is signed with a different key, so Android does not update it. Its saved servers are lost.
-2. Download the APK from the [latest release](https://github.com/sapsaldog/tailremote-custom/releases/latest) and open it on the phone (Android 8 or newer). Allow installation from unknown sources if the system asks. Later releases update the app in place.
+2. Download the APK from the [latest release](https://github.com/sapsaldog/tailremote-mobile/releases/latest) and open it on the phone (Android 8 or newer). Allow installation from unknown sources if the system asks. Later releases update the app in place.
 3. Turn on Tailscale on the phone and open TailRemote.
 4. Tap **Connect** next to a computer. You can also type an address or scan the QR code that the host shows:
    - Tailscale: `https://machine-name.ts.net:7443`
@@ -85,7 +85,7 @@ Your build is signed with your computer's own Android debug key, so it does not 
 - **Game mode** is rewritten for the official hosts.
 - **New:** the iPhone app, My Devices, Korean and English, a build script for macOS and Linux.
 - **Icon:** the official TailRemote icon.
-- **Signing key:** the key of the original APK is public in its repository, so anyone can sign an update with it. The [releases](https://github.com/sapsaldog/tailremote-custom/releases) here are signed with a private key.
+- **Signing key:** the key of the original APK is public in its repository, so anyone can sign an update with it. The [releases](https://github.com/sapsaldog/tailremote-mobile/releases) here are signed with a private key.
 
 The recent connections, the QR scanner, the settings on top of the picture and the certificate check come from the original.
 

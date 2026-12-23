@@ -89,7 +89,7 @@ This was made for TailRemote 2.4.0. If a later version sends its input in anothe
 
 ## Install
 
-Download the APK from the [latest release](https://github.com/sapsaldog/tailremote-custom/releases/latest) or [build it](#build-from-source). The phone needs Android 8 or newer.
+Download the APK from the [latest release](https://github.com/sapsaldog/tailremote-mobile/releases/latest) or [build it](#build-from-source). The phone needs Android 8 or newer.
 
 1. Allow installation from unknown sources if the system asks.
 2. Android updates an app only when the new APK is signed with the same key. Releases update each other in place. Before you install a release, uninstall the original app (1.0 or 1.1) or a build of your own; the saved servers are lost.
