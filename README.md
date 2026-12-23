@@ -13,7 +13,7 @@ The apps open the TailRemote viewer of your computer and add to it:
 - **My Devices:** the home screen lists the computers on your Tailscale network that run TailRemote, each with its status and a Connect button. You can also type an address, scan a QR code or tap a recent connection.
 - **Settings on top of the picture:** server, sound, stream and displays in one place.
 - **Game mode:** a joystick, buttons and gestures for games. [More below](#game-mode).
-- **Languages:** English, Korean and Russian on every screen. The apps follow the phone's language. On Android 13 and newer you can also choose a language at the bottom of the home screen.
+- **Languages:** English, Korean and Russian on every screen. The apps follow the phone's language. At the bottom of the home screen you can choose another one (iPhone, Android 13 and newer).
 - **Self-signed certificates,** which hosts use in the local network: the app remembers the fingerprint and blocks the connection if it changes.
 
 ### How My Devices finds computers
