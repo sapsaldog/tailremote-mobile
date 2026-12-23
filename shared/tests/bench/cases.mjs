@@ -637,7 +637,7 @@ for (const lang of ['en', 'ko', 'ru']) {
     t.ok(Math.min(...gaps) >= 6, `the cards of the settings tab are ${round(Math.min(...gaps))} px apart`);
     await everySize('tab', async (name) => {
       await texts(name, '#trSettingsRoot');
-      checkPlaces(t, name, v, await controls(v, '#trHead .trIconBtn'), []);
+      checkPlaces(t, name, v, await controls(v, '#trHead > *'), []);
       const { left = 0, right = 0 } = v.safe;
       const over = Math.max(...(await controls(v, '#trBody > *')).map((c) => Math.max(left - c.left, c.right - (v.width - right))));
       t.ok(over <= 0.5, `${name}: the cards reach ${round(over)} px under what the system covers`);
