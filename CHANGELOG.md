@@ -46,6 +46,8 @@ it. There is also an app for the iPhone and iPad. / 이제 공식 호스트에�
 
 - "Update host" in the settings opens the update panel, which stayed hidden. / 설정의 '호스트 업데이트'를 누르면 업데이트
   창이 열립니다. 전에는 창이 숨겨진 채로 남아 있었습니다.
+- The settings have space between the cards again, and on wide screens they are in the middle. / 설정 화면의 카드 사이에
+  여백이 없던 문제를 고쳤습니다. 넓은 화면에서는 설정이 가운데에 나옵니다.
 
 ## [1.1-sapsaldog.2] — 2026-12-22
 
