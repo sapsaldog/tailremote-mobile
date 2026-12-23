@@ -133,7 +133,7 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 12) {
             header("home_address")
             HStack(spacing: 8) {
-                TextField("home_address", text: $address, prompt: Text("setup_hint").foregroundStyle(.fainter))
+                TextField("home_address", text: $address, prompt: Text(text("setup_hint")).foregroundStyle(.fainter))
                     .font(.subheadline)
                     .keyboardType(.URL)
                     .textContentType(.URL)
@@ -156,7 +156,8 @@ struct HomeView: View {
             }
             .buttonStyle(.borderedProminent)
             .buttonBorderShape(.roundedRectangle(radius: 12))
-            Text("setup_help").font(.caption).foregroundStyle(.fainter).lineSpacing(3).padding(.top, 6)
+            // not Text("setup_help"): that would turn the example addresses into links
+            Text(text("setup_help")).font(.caption).foregroundStyle(.fainter).lineSpacing(3).padding(.top, 6)
         }
     }
 

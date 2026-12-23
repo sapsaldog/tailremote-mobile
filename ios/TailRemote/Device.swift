@@ -44,9 +44,10 @@ nonisolated struct Device: Codable, Equatable, Identifiable {
             list[device.url] = device
         }
         for device in probed {
-            // a report carries the name shown in the Tailscale console, the computer itself only its own
-            list[device.url] = Device(url: device.url, name: list[device.url]?.name ?? device.name,
-                                      status: .online, latency: device.latency, lastSeen: now)
+            // A report carries the name shown in the Tailscale console, the computer itself only its own.
+            // The name from the last search stays while the reports are on their way.
+            let name = list[device.url]?.name ?? (finished ? nil : before[device.url]?.name) ?? device.name
+            list[device.url] = Device(url: device.url, name: name, status: .online, latency: device.latency, lastSeen: now)
         }
         for var device in known where list[device.url] == nil {
             if finished {

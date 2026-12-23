@@ -115,6 +115,10 @@ eq(merge([offline("a", now - hour)], [offline("a")])[0].lastSeen, now - hour, "a
 eq(merge([], [offline("a", now - day)])[0].lastSeen, now - day, "a report brings the time")
 eq(show(merge([], [online("b"), online("A"), online("c")])), "A online, b online, c online", "sorted by name, ignoring case")
 
+let saved = Device(url: url("mac"), name: "Studio", status: .online)
+eq(merge([saved], [], [own], finished: false)[0].name, "Studio", "while the reports are missing, the name of the last search stays")
+eq(merge([saved], [], [own])[0].name, "Someone's Mac", "... but not longer")
+
 // answers of the hosts
 func json(_ text: String) -> Data { Data(text.utf8) }
 let answer = Device.parse(device: json(#"{"service":"tailremote","name":"PC","deviceType":"desktop"}"#), url: url("pc"), latency: 3)
@@ -182,6 +186,38 @@ eq(store.keepScreenOn, false, "settings, too")
 eq(store.trust("BB", for: origin), .trusted, "certificates, too")
 eq(store.devices, [online("a", 4), offline("b", now)], "devices, too")
 defaults.removePersistentDomain(forName: suite)
+
+// MARK: Texts
+
+print("Texts")
+let folder = URL(filePath: CommandLine.arguments[1])
+
+/// key → language → text
+func catalog(_ name: String) throws -> [String: [String: String]] {
+    struct Catalog: Decodable {
+        struct Entry: Decodable { let localizations: [String: Localization] }
+        struct Localization: Decodable { let stringUnit: Unit }
+        struct Unit: Decodable { let value: String }
+        let strings: [String: Entry]
+    }
+    return try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: folder.appending(path: name)))
+        .strings.mapValues { $0.localizations.mapValues(\.stringUnit.value) }
+}
+
+let texts = try catalog("Localizable.xcstrings")
+for (name, strings) in [("Localizable", texts), ("InfoPlist", try catalog("InfoPlist.xcstrings"))] {
+    eq(strings.filter { Set($0.value.keys) != ["en", "ko", "ru"] || $0.value.values.contains("") }.keys.sorted(), [],
+       "\(name): every text is there in English, Korean and Russian")
+    eq(strings.filter { text in
+        Set(text.value.values.map { $0.matches(of: /%(\d\$)?(@|lld|d|%)/).map { String($0.output.0) }.sorted() }).count > 1
+    }.keys.sorted(), [], "\(name): with the same placeholders")
+}
+
+let sources = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+    .filter { $0.pathExtension == "swift" }.map { try String(contentsOf: $0, encoding: .utf8) }.joined()
+let used = Set(sources.matches(of: /"([a-z]+(_[a-z]+)+)"/).map { String($0.output.1) })
+eq(used.subtracting(texts.keys).sorted(), [], "every text in the code exists")
+eq(Set(texts.keys).subtracting(used).sorted(), [], "every text is used")
 
 print(failures == 0 ? "all passed" : "FAILED: \(failures)")
 exit(failures == 0 ? 0 : 1)
