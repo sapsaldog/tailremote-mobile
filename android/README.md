@@ -4,7 +4,7 @@
 
 An Android app for remote access to your computers. It loads the web viewer of [TailRemote](https://github.com/LewisOrton/tailremote) (© LewisOrton, **AGPL-3.0**) from your own host and adds native features to it. The viewer itself is not rewritten, so its functions and design stay the same.
 
-The computer needs a TailRemote host: the official one (macOS, Windows, Linux) or the modified Windows host in [`pc/`](../pc/README.md). Game mode and the FPS and bitrate fields need the modified host.
+The computer needs the official TailRemote host (macOS, Windows or Linux) and nothing else.
 
 ## Home screen
 
@@ -29,8 +29,8 @@ The button in the top right corner opens the settings on top of the stream. The 
 
 - **Server:** address (with an optional `?token=`), QR scanner, Connect and Reconnect.
 - **Saved servers:** connect or remove.
-- **Session:** sound, mouse buttons (on touch screens), Update host. **Do not use Update host with the modified Windows host:** it installs the official update and overwrites the changes (see section 8 in [`pc/README.md`](../pc/README.md)).
-- **Stream & quality:** the viewer's own panel. With the modified host: FPS 1–120 and bitrate 1–50 Mbps; values outside these limits are set to the nearest one. Also statistics on top of the video, Ctrl+Alt+Del, codec and diagnostics.
+- **Session:** sound, mouse buttons (on touch screens), and Update host when there is a new version of the host.
+- **Stream & quality:** the viewer's own panel: Maxxing or Data Saver, statistics on top of the video, codec and diagnostics, and Ctrl+Alt+Del for Windows.
 - **Display & resolution:** the displays of the host, virtual displays. The link that opens a display in a new tab uses the system browser, so the app stays on the stream.
 - **App:** Keep screen on; Trust self-signed certificates (see [HTTPS security](#https-security)).
 - **Status** and **Diagnostics:** connection state, the answer of `/api/status`, video stream, WebView version and the last loading error.
@@ -40,41 +40,51 @@ If a page does not load, a bar at the top shows the error code and the buttons R
 
 ## Game mode
 
-Works only with the modified Windows host; with an official host the gamepad button does not appear. The button is under the settings button and turns game mode on and off. Press and hold it (about 0.5 s) while game mode is on to open its settings. Game mode is always off when the app starts.
+Game mode puts a joystick and buttons over the picture, which press keys and mouse buttons on the computer. It works with the official hosts, but the camera has [limits](#what-the-hosts-allow).
 
-### Gestures
+The gamepad button is below the settings button and appears as soon as the screen of the computer is visible. Tap it to turn game mode on or off. While game mode is on, press and hold the button (about 0.5 s) to open its settings. Game mode is always off when the app starts.
 
-The toolbar, the mouse dock and the on-screen keyboard are hidden, and the whole screen takes gestures:
+### Cursor and camera
 
-| Gesture | What it does |
-|---|---|
-| Tap | Left click at that point |
-| Touch and hold (about 0.4 s) | Holds the left button down |
-| Hold and move | Drags with the left button. If the cursor is hidden (in a game), turns the camera instead |
-| Three taps, holding the last one | Holds the right button down |
-| The same, then move | Drags with the right button, with the same rule for a hidden cursor |
-| Quick swipe | Turns the camera with relative mouse movement (binary tag 0x07), without stopping at the screen edges |
+The round button below the gamepad switches between two ways to use the picture. The app remembers your choice.
 
-- **Hidden cursor:** the host checks `GetCursorInfo` every 200 ms and sends `cursor-visible`, also when the data channel opens. While the cursor is hidden, a tap or a hold presses the button at the current mouse position without moving the cursor (`noMove`: bit `0x80` in the modifier byte of messages 0x02 and 0x03). While it is visible, a tap moves the cursor to that point and clicks.
-- Only touches on the video count as gestures. Fingers on the joystick and the buttons are tracked separately, so you can use both at once.
-- **Touch input instead of mouse gestures** (off by default) sends your touches to the PC as real touch input (binary tag 0x08, `InjectTouchInput`, up to 10 fingers), for apps and games that support touch. The gestures above are off then.
+| Finger on the picture | Cursor | Camera |
+|---|---|---|
+| Tap | Left click at that point | Left click where the pointer is |
+| Move | The pointer follows the finger | Turns the camera |
+| Touch and hold (about 0.4 s) | Holds the left button down; move to drag | – |
+| Tap with two fingers | Right click | – |
+| Move two fingers | Scrolls | – |
+
+- Use the cursor for menus and for games with a visible pointer. Use the camera for games in which the mouse turns the view.
+- To hold a mouse button down in camera mode, use the on-screen buttons.
+- Fingers on the joystick and the buttons are tracked separately, so you can walk, look around and press a button at the same time.
 
 ### Joystick and buttons
 
-A virtual joystick is in the bottom left corner (WASD by default). The default buttons are Left click, Jump (Space), E and R.
+The joystick is in the bottom left corner and presses W, A, S and D, two keys at once on a diagonal. The buttons are Left click, Right click, Jump (Space), E, R and Esc. A key stays down as long as your finger is on the button. A short tap still holds it for 50 ms, so that the game does not miss it.
 
-### Game mode settings
+### Settings of game mode
 
-- **Look sensitivity:** 0.2–5×. Every swipe is also multiplied by `LOOK_SENS_SCALE = 2.5` in `game-mode.js`, five times the value of the first version.
+- **Look sensitivity:** 0.2–5×. At 1×, the camera moves by 2.5 points of the computer's screen for every pixel that your finger moves (`LOOK_SENS_SCALE` in `game-mode.js`).
 - **Joystick:** size 70–240 px, opacity 15–100%, and the key for each direction.
 - **On-screen buttons:** up to 20. Each has a label, a key or mouse button (from the list or with From keyboard), a size of 36–130 px and an opacity of 15–100%. Arrange on screen lets you drag them into place.
-- **Hold & drag** (per button, off by default): while you hold the button, your finger also turns the camera. Useful for aiming while you shoot.
-- **Stream in game mode:**
-  - Lowest latency: the playback buffer stays at zero on a clean local connection and grows to 12–25 ms when round-trip time or packet loss go up.
-  - FPS 30–120, bitrate 2–50 Mbps, resolution limit on the long side (original, 1280, 1600, 1920, 2560). FPS and bitrate change at once; a new resolution limit reconnects the stream.
-  - When you leave game mode, your normal stream settings and controls come back.
+- **Hold & drag** (per button, off by default): while you hold the button, your finger also turns the camera, or moves the pointer in cursor mode.
 
-The Back button closes the settings or the arrange mode. The settings are stored in `localStorage` (`tailremote.gameMode.v1`).
+The viewer stores these settings (`localStorage`, `tailremote.gameMode.v1`), separately for every computer address.
+
+The Back button goes back one step at a time: from arranging the buttons to the settings, from the settings to the game, and then out of game mode. When you open the settings, leave the app or lose the connection, all keys and buttons are released.
+
+### What the hosts allow
+
+The app gives clicks, keys and scrolling to the viewer as if they came from a real mouse and keyboard, so they are the same with every host. The camera is different. A game wants to know how far the mouse has moved, but the official hosts take only positions on the screen.
+
+- **Mac:** the camera turns without end. The app sends each step as a move from the middle of the screen, and the Mac tells the game how far that was. While a mouse button is held down, the host leaves the distance out and the camera stands still. If a game needs both at once, set that action to a key in the settings of the game and give the same key to a button here.
+- **Windows and Linux:** the camera stops when the pointer reaches the edge of the screen. First-person games do not work properly there. Games with a visible pointer and games that need only the keyboard are not affected.
+
+This was made for TailRemote 2.4.0. If a later version sends its input in another form, the camera stops at the edge on a Mac, too.
+
+**Game mode has not been tried in real games yet.**
 
 ## Install
 
@@ -127,12 +137,7 @@ android/
 ├── AndroidManifest.xml
 ├── build-apk.sh                   # build on macOS and Linux
 ├── build-apk.ps1                  # build on Windows
-├── assets/
-│   ├── licenses/                  # licence texts of TailRemote and ZXing
-│   ├── i18n.js                    # texts of the injected scripts: English, Korean, Russian
-│   ├── viewer-ko.json             # Korean texts of the TailRemote viewer
-│   ├── settings-tab.js            # settings on top of the stream
-│   └── game-mode.js               # game mode: gestures, joystick, buttons
+├── assets/licenses/               # licence texts of TailRemote and ZXing
 ├── libs/zxing-core.jar            # QR decoder (ZXing 3.5.3)
 ├── res/                           # icon, layouts, texts (values, values-ko, values-ru)
 ├── tests/                         # tests that run without Android
@@ -145,9 +150,12 @@ android/
     └── WebAppBridge.java          # bridge between Java and JavaScript
 ```
 
+The settings on top of the stream, game mode and their texts are scripts in [`shared/`](../shared/README.md), because the iPhone app uses them, too. The build copies them into the APK.
+
 ## Licence
 
-- TailRemote web viewer, its Korean texts and the app icon: © LewisOrton, **AGPL-3.0**, <https://github.com/LewisOrton/tailremote>.
+- This app is under the **AGPL-3.0**, see [LICENSE](../LICENSE).
+- TailRemote web viewer, its Korean texts and the app icon: © LewisOrton, AGPL-3.0, <https://github.com/LewisOrton/tailremote>.
+- The original app is by Hamalekk, who allows its free use. When you distribute it, keep the AGPL terms of the viewer in mind.
 - QR decoder: ZXing core, Apache License 2.0.
 - The licence texts are in `assets/licenses/` and inside the APK.
-- The wrapper in this folder may be used freely. When you distribute it, keep the AGPL terms of the viewer in mind.
