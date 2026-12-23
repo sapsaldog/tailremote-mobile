@@ -7,13 +7,14 @@ window.fakeHost = (() => {
   let pc = null;
   let input = null;
   let messages = []; // [ms, name of the channel, bytes as hex or the text]
-  let track = null;
+  let canvas = null;
+  let back = null;
 
-  /** width, height: the size of the screen in points. The video is smaller, which costs less. */
-  function start(width, height) {
+  /** Shows a screen of this size in points. The video is smaller, which costs less. */
+  function show(width, height) {
     const scale = 1 / Math.ceil(width / 1000);
-    const canvas = new OffscreenCanvas(Math.round(width * scale / 2) * 2, Math.round(height * scale / 2) * 2);
-    const back = new OffscreenCanvas(canvas.width, canvas.height);
+    back = new OffscreenCanvas(Math.round(width * scale / 2) * 2, Math.round(height * scale / 2) * 2);
+    canvas = new OffscreenCanvas(back.width, back.height);
     const c = back.getContext('2d', { alpha: false });
     c.scale(canvas.width / width, canvas.height / height);
     c.fillStyle = '#24405c';
@@ -27,18 +28,19 @@ window.fakeHost = (() => {
     c.strokeStyle = '#ffd166';
     c.lineWidth = 6;
     c.strokeRect(3, 3, width - 6, height - 6);
-
-    const picture = canvas.getContext('2d', { alpha: false });
-    track = new MediaStreamTrackGenerator({ kind: 'video' });
-    const writer = track.writable.getWriter();
-    let frame = 0;
-    setInterval(() => {
-      picture.drawImage(back, 0, 0);
-      picture.fillStyle = '#ffd166';
-      picture.fillRect((frame++ * 8) % canvas.width, canvas.height / 2 - 6, 40, 12);
-      writer.write(new VideoFrame(canvas, { timestamp: performance.now() * 1000 }));
-    }, 50);
   }
+
+  const track = new MediaStreamTrackGenerator({ kind: 'video' });
+  const writer = track.writable.getWriter();
+  let frame = 0;
+  setInterval(() => {
+    if (!canvas) return;
+    const picture = canvas.getContext('2d', { alpha: false });
+    picture.drawImage(back, 0, 0);
+    picture.fillStyle = '#ffd166';
+    picture.fillRect((frame++ * 8) % canvas.width, canvas.height / 2 - 6, 40, 12);
+    writer.write(new VideoFrame(canvas, { timestamp: performance.now() * 1000 }));
+  }, 50);
 
   const hex = (buffer) => Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -73,8 +75,9 @@ window.fakeHost = (() => {
     pc = input = null;
   }
 
-  function send(bytes) {
-    input.send(new Uint8Array(bytes));
+  /** To the viewer: a text, or an array of bytes. */
+  function send(message) {
+    input.send(typeof message === 'string' ? message : new Uint8Array(message));
   }
 
   /** Everything received since the last call. */
@@ -84,5 +87,5 @@ window.fakeHost = (() => {
     return all;
   }
 
-  return { start, connect, drop, send, take, state: () => (pc ? pc.connectionState : 'none') };
+  return { show, connect, drop, send, take, state: () => (pc ? pc.connectionState : 'none') };
 })();

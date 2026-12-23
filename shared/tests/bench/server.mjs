@@ -53,16 +53,19 @@ export function makeStatus(platform, displays) {
 }
 
 /**
- * web: the folder with the viewer; status: see makeStatus; connect(sdp): answers the offer of a viewer.
+ * web: the folder with the viewer; status(): see makeStatus; connect(sdp, id of the display): answers
+ * the offer of a viewer; show(id): a connected viewer chose another display.
  * Returns { url, requests, close }.
  */
-export async function startServer({ web, status, connect }) {
+export async function startServer({ web, status, connect, show }) {
   const requests = []; // "POST /api/offer" and so on
   let sessions = 0;
 
   async function api(method, route, body) {
-    if (method === 'GET' && route === '/api/status') return status;
-    if (method === 'POST' && route === '/api/offer') return { sessionID: 'session-' + ++sessions, sdp: await connect(body.sdp) };
+    if (method === 'GET' && route === '/api/status') return status();
+    if (method === 'GET' && /^\/api\/displays\/\d+\/modes$/.test(route)) return status().displays.map((d) => ({ width: d.pixelWidth, height: d.pixelHeight }));
+    if (method === 'POST' && route === '/api/offer') return { sessionID: 'session-' + ++sessions, sdp: await connect(body.sdp, body.displayID) };
+    if (method === 'POST' && /^\/api\/sessions\/[^/]+\/display$/.test(route)) await show(body.displayId);
     if (route.startsWith('/api/sessions/')) return {};
     return null;
   }
@@ -91,7 +94,7 @@ export async function startServer({ web, status, connect }) {
     if (!fs.existsSync(file)) return reply(404, 'text/plain', 'Not found');
     let body = fs.readFileSync(file);
     if (isPage) { // hosts put the first status into the page
-      const json = JSON.stringify(status).replace(/[<>&]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+      const json = JSON.stringify(status()).replace(/[<>&]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
       body = body.toString().replace('<script', () => `<script>window.__trInitialStatus=${json};</script><script`);
     }
     reply(200, TYPES[path.extname(file)] || 'application/octet-stream', body);

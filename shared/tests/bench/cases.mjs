@@ -392,6 +392,44 @@ export const cases = {
     t.near(events.find((e) => e.type === 'leftMouseDown'), { x: 500, y: 400 }, await tolerance(v), 'tap after the reconnect');
   },
 
+  /** A Mac with two displays: after a switch, and after a new resolution, everything still fits. */
+  async displays(t) {
+    const v = await t.open({ screens: 2 });
+    await startGame(t, v, 'camera');
+    const [x, y] = freePlace(v);
+    const check = async (what) => {
+      await v.swipe([x - 50, y], [x + 50, y + 40], 150);
+      checkTurn(t, `camera, ${what}`, await v.events(), 100, 40);
+      await switchAim(v, false);
+      await v.events();
+      await v.tap(...await v.at(700, 500));
+      const events = await v.events();
+      t.ok(kinds(events) === 'leftMouseDown leftMouseUp', `tap, ${what}: ${kinds(events)}`);
+      t.near(events.find((e) => e.type === 'leftMouseDown'), { x: 700, y: 500 }, await tolerance(v), `tap, ${what}`);
+      await switchAim(v, true);
+      await v.events();
+    };
+    await check('first display');
+    const s = await v.box('#gmStick');
+    v.put(1, s.x, s.y);
+    await v.slide({ 1: [[s.x, s.top + 8]] }, 60);
+    t.ok(await v.waitHeld('KeyW') === 'KeyW', `joystick up: pressed is "${await v.held()}"`);
+    await v.page.evaluate(() => document.querySelector('.trCorner').click());
+    await v.page.waitFor('The settings show both displays', () => document.querySelectorAll('#trSettingsRoot .displayRowMain').length === 2, { ms: 3000 });
+    await v.page.evaluate(() => document.querySelectorAll('#trSettingsRoot .displayRowMain')[1].click());
+    await v.page.waitFor('The other display is there', (w, h) => { const e = document.getElementById('screen'); return Math.abs(e.videoWidth / e.videoHeight - w / h) < 0.01; }, { args: [1920, 1080] });
+    await v.page.evaluate(() => window.__trCloseSettings());
+    t.ok(v.connections === 1, 'the viewer connected again for the other display');
+    await v.lift(1);
+    await v.events();
+    t.ok(await v.held() === '', `after the switch: pressed is "${await v.held()}"`);
+    await check('second display');
+    await v.changeResolution(1280, 800);
+    await v.page.waitFor('The picture changes', (w, h) => { const e = document.getElementById('screen'); return Math.abs(e.videoWidth / e.videoHeight - w / h) < 0.01; }, { args: [1280, 800] });
+    await sleep(700);
+    await check('new resolution');
+  },
+
   /** Every control is inside the window, none covers another, in every size and language. */
   async layout(t) {
     for (const lang of ['en', 'ko', 'ru']) {

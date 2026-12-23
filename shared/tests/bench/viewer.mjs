@@ -29,7 +29,7 @@ function bridgeStub() {
 
 export class Viewer {
   /**
-   * options: platform 'macos' | 'windows' | 'linux'; displays: how many (1 or 2); size: a name from
+   * options: platform 'macos' | 'windows' | 'linux'; screens: how many (1 or 2); size: a name from
    * SIZES or [width, height]; lang 'en' | 'ko' | 'ru'; inject 'load' (Android: when the page has
    * loaded) or 'end' (iPhone: when the document is parsed, before the viewer connects);
    * storage: { key: value } for localStorage, there before the page runs; hold: the host answers
@@ -37,8 +37,9 @@ export class Viewer {
    */
   static async open(chrome, { web, shared }, options = {}) {
     const v = new Viewer();
-    Object.assign(v, { platform: 'macos', displays: 1, size: 'phone', lang: 'en', inject: 'load', storage: {}, hold: false }, options);
-    v.screen = HOSTS[v.platform].displays[0];
+    Object.assign(v, { platform: 'macos', screens: 1, size: 'phone', lang: 'en', inject: 'load', storage: {}, hold: false }, options);
+    v.displays = HOSTS[v.platform].displays.slice(0, v.screens).map((d) => ({ ...d }));
+    v.screen = v.displays[0]; // the display that the viewer shows
     v.host = makeHost(v.platform, v.screen);
     v.frames = []; // everything the viewer sent: { ms, channel, bytes | text, events }
     v.taken = 0;
@@ -51,14 +52,13 @@ export class Viewer {
 
     v.hostPage = await chrome.newPage();
     await v.hostPage.evaluate(fs.readFileSync(path.join(HERE, 'fake-host.js'), 'utf8'));
-    await v.hostPage.evaluate((w, h) => window.fakeHost.start(w, h), v.screen.width, v.screen.height);
     v.server = await startServer({
       web,
-      status: makeStatus(v.platform, HOSTS[v.platform].displays.slice(0, v.displays)),
-      connect: async (sdp) => {
+      status: () => makeStatus(v.platform, v.displays),
+      show: (id) => v.show(id),
+      connect: async (sdp, id) => {
         await open;
-        await v.receive();
-        v.host.release();
+        await v.show(id);
         v.host = makeHost(v.platform, v.screen);
         v.connections++;
         return v.hostPage.evaluate((offer) => window.fakeHost.connect(offer), sdp);
@@ -107,7 +107,24 @@ export class Viewer {
     this.server.close();
   }
 
-  // ---------------------------------------------------------------- what the host gets
+  // ---------------------------------------------------------------- the host
+
+  /** The viewer chose the display with this id; they count from 1. */
+  async show(id) {
+    await this.receive();
+    this.screen = this.displays[id - 1];
+    this.host.show(this.screen);
+    await this.hostPage.evaluate((w, h) => window.fakeHost.show(w, h), this.screen.width, this.screen.height);
+  }
+
+  /** The display gets another resolution, for example because a game starts. Mac hosts do not tell the viewer. */
+  async changeResolution(width, height) {
+    await this.receive();
+    Object.assign(this.screen, { width, height });
+    this.host.screen = { x: 0, y: 0, width, height };
+    await this.hostPage.evaluate((w, h) => window.fakeHost.show(w, h), width, height);
+    if (this.platform !== 'macos') await this.hostPage.evaluate(() => window.fakeHost.send('display-configuration-changed'));
+  }
 
   /** Fetches the new messages from the host page and gives them to the model of the host. */
   async receive() {

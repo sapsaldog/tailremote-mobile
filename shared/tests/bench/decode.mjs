@@ -41,10 +41,10 @@ const isNewer = (seq, last) => ((seq - last) | 0) > 0;
 const roundAway = (n) => Math.sign(n) * Math.round(Math.abs(n)) || 0; // like rounded() in Swift
 
 class Host {
-  constructor({ width, height, x = 0, y = 0 }) {
-    this.screen = { x, y, width, height };
+  constructor(screen) {
     this.buttons = [];
     this.keys = [];
+    this.show(screen);
     this.lastSeq = null;
     this.unknown = []; // frames that no host understands, and buttons that do not exist
   }
@@ -73,6 +73,12 @@ class Host {
   unknownFrame() { return []; }
   text(frame) { return [{ type: 'text', text: frame.text }]; }
   magnify(frame) { return [{ type: 'magnify', phase: frame.phase, amount: frame.amount }]; }
+
+  /** The viewer chose this display: the host lifts what is pressed and goes on there. */
+  show({ width, height, x = 0, y = 0 }) {
+    this.screen = { x, y, width, height };
+    return this.release();
+  }
 
   /** The session ended: the host lifts what is still pressed. */
   release() {
