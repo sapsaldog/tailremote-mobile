@@ -237,12 +237,22 @@ export const cases = {
     await startGame(v);
     const [x, y] = freePlace(v);
 
-    // straight after moving the pointer, while walking: the viewer still repeats the last position
+    // straight after moving the pointer, and W comes in the middle: the viewer repeats the last position
+    // of the pointer for 0.2 s, and once more before the next key
+    const s = await v.box('#gmStick');
     await v.swipe(await v.at(300, 300), await v.at(1300, 800), 200);
-    await v.tapOn('#gmAim');
-    await walk(t, v, 1);
+    await v.flush(0);
     v.taken = v.frames.length;
-    await turn(t, v, 'right after cursor mode', 160, 0, 250);
+    await v.tapOn('#gmAim');
+    v.put(0, x - 100, y);
+    v.put(1, s.x, s.y);
+    await v.slide({ 0: [[x - 20, y]] }, 150);
+    await v.slide({ 0: [[x + 40, y]], 1: [[s.x, s.top + 8]] }, 80);
+    t.ok(await v.waitHeld('KeyW') === 'KeyW', `joystick during the camera: pressed is "${await v.held()}"`);
+    await v.slide({ 0: [[x + 100, y]] }, 80);
+    await v.lift(0);
+    let events = await v.events();
+    checkTurn(t, 'right after cursor mode', events.filter((e) => e.type !== 'key'), 200, 0);
     for (const [what, dx, dy] of [['right', 200, 0], ['left', -200, 0], ['up', 0, -200], ['down', 0, 200], ['left and down', -150, 150], ['right and up', 150, -100]]) {
       await turn(t, v, what, dx, dy);
     }
@@ -259,7 +269,7 @@ export const cases = {
     v.put(0, x - 120, y);
     await v.slide({ 0: zigzag }, 1000);
     await v.lift(0);
-    let events = await v.events();
+    events = await v.events();
     const way = moves(events).reduce((n, e) => n + Math.abs(e.dx), 0);
     t.ok(way > 2 * v.screen.width, `long swipe: only ${way} points`);
     t.ok(Math.abs(sum(events, 'dx')) <= 2, `there and back: ${sum(events, 'dx')} points are left over`);
@@ -604,12 +614,14 @@ for (const lang of ['en', 'ko', 'ru']) {
       await v.resize('phone');
     };
     const texts = async (name, selector) => {
-      for (const wide of await tooWide(v, selector)) t.ok(false, `${name}: wider than its box or the window: ${wide}`);
+      for (const problem of await badTexts(v, selector)) t.ok(false, `${name}: ${problem}`);
     };
     await startGame(v);
     await everySize('game', async (name) => {
       await v.page.evaluate(() => document.getElementById('gmToast').classList.add('gmShow')); // the longest message, from the start
       checkPlaces(t, name, v, await controls(v, '.trCorner, #gmToggle, #gmAim, #gmStick, .gmBtn'), await controls(v, '#gmToast'));
+      await texts(name, '#gmLayer');
+      await texts(name, '#gmToast');
     });
     const g = await v.box('#gmToggle');
     v.put(0, g.x, g.y);
@@ -652,24 +664,35 @@ function controls(v, selector) {
   return v.page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility()).map((e) => {
     const { left, top, right, bottom } = e.getBoundingClientRect();
     const round = parseFloat(getComputedStyle(e).borderTopLeftRadius) >= (right - left) / 2 - 1 || getComputedStyle(e).borderTopLeftRadius === '50%';
-    return { name: e.dataset.gmId || e.id || e.className, left, top, right, bottom, round, cut: e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 };
+    return { name: e.dataset.gmId || e.id || e.className || e.nodeName, left, top, right, bottom, round, cut: e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 };
   }), selector);
 }
 
-/** The elements in there whose content is wider than they are, or that end outside the window. */
-function tooWide(v, selector) {
+/** What is wrong with the texts in there: they are wider than their box, or a line ends in the middle of a word. */
+function badTexts(v, selector) {
   return v.page.evaluate((s) => {
     const pen = document.createElement('canvas').getContext('2d');
-    const list = (e) => { // a list box does not tell that it cuts off its text
+    const range = document.createRange();
+    const listIsCut = (e) => { // a list box does not tell that its text is too long
       const style = getComputedStyle(e);
       pen.font = style.font;
       return pen.measureText(e.selectedOptions[0]?.text || '').width > e.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) + 1;
     };
-    return [...document.querySelectorAll(`${s}, ${s} *`)].filter((e) => {
-      if (!e.checkVisibility() || !e.clientWidth || e.closest('svg') || e.matches('input, option')) return false;
-      const r = e.getBoundingClientRect();
-      return (e.matches('select') ? list(e) : e.scrollWidth > e.clientWidth + 1 && !e.querySelector('select')) || r.left < -1 || r.right > innerWidth + 1;
-    }).map((e) => `${e.id || e.className || e.nodeName} "${(e.matches('select') ? e.selectedOptions[0].text : e.textContent).trim().slice(0, 40)}"`);
+    const isBroken = (e) => [...e.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && [...node.data.matchAll(/[\p{L}\d]+/gu)].some((word) => {
+      range.setStart(node, word.index);
+      range.setEnd(node, word.index + word[0].length);
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1;
+    }));
+    const problems = [];
+    for (const e of document.querySelectorAll(`${s}, ${s} *`)) {
+      if (!e.checkVisibility() || !e.clientWidth || e.closest('svg') || e.matches('input, option')) continue;
+      const text = `"${(e.matches('select') ? e.selectedOptions[0].text : e.textContent).trim().slice(0, 40)}"`;
+      const { left, right } = e.getBoundingClientRect();
+      if (left < -1 || right > innerWidth + 1) problems.push('reaches out of the window: ' + text);
+      else if (e.matches('select') ? listIsCut(e) : e.scrollWidth > e.clientWidth + 1 && !e.querySelector('select')) problems.push('wider than its box: ' + text);
+      else if (!e.matches('select') && isBroken(e)) problems.push('a word is broken in two: ' + text);
+    }
+    return problems;
   }, selector);
 }
 

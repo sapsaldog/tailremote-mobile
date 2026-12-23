@@ -49,7 +49,7 @@ function joined(problems) {
     const [, place, text] = /^([^:"]+): (.*)$/s.exec(problem) || [null, '', problem];
     places.set(text, [...places.get(text) || [], ...place ? [place] : []]);
   }
-  return [...places].map(([text, list]) => (list.length ? list.join(' + ') + ': ' : '') + text).join('; ');
+  return [...places].map(([text, list]) => (list.length ? [...new Set(list)].join(' + ') + ': ' : '') + text).join('; ');
 }
 
 async function run(name) {
@@ -81,8 +81,9 @@ async function run(name) {
   };
   try {
     await cases[name](t);
-  } catch (error) {
-    problems.push(error.message);
+  } catch (error) { // the rest of the case is left out
+    const line = [...error.stack.matchAll(/cases\.mjs:(\d+)/g)].at(-1)?.[1];
+    problems.push(error.message + (line ? ` (cases.mjs, line ${line})` : ''));
     if (shots && viewers.length) await viewers.at(-1).page.screenshot(path.join(shots, name + '-failed.png')).catch(() => {});
   }
   if (shots && problems.length) fs.writeFileSync(path.join(shots, name + '-failed.txt'), problems.join('\n') + '\n\n' + viewers.map((v) => v.trace()).join('\n\n'));

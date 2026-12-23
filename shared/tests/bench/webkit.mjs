@@ -88,6 +88,8 @@ class WebKitPage extends Page {
     super();
     this.send = send;
     this.target = null;
+    this.touches = 0;
+    this.numbers = new Map(); // finger -> number of its touch
     this.inner = new Calls(({ id: call, method, params, targetId }) => {
       send('Target.sendMessageToTarget', { targetId, message: JSON.stringify({ id: call, method, params }) }).catch((error) => this.inner.answer({ id: call, error }));
     });
@@ -162,11 +164,13 @@ class WebKitPage extends Page {
   }
 
   /**
-   * WebKit takes whole pixels only. The pointer events are like those of a real phone; the lists of a
-   * touch event (event.touches) hold only the fingers that this event is about.
+   * WebKit takes whole pixels only. The pointer events are like those of an iPhone, where every touch
+   * has a new number. The lists of a touch event (event.touches) hold only the fingers that this event
+   * is about.
    */
   touch(type, points) {
-    return this.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(({ id, x, y }) => ({ id: id + 1, x: Math.round(x), y: Math.round(y) })) });
+    if (type === 'touchStart') for (const { id } of points) this.numbers.set(id, ++this.touches);
+    return this.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(({ id, x, y }) => ({ id: this.numbers.get(id), x: Math.round(x), y: Math.round(y) })) });
   }
 
   key(down, code, key, keyCode) {
