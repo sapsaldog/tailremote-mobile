@@ -48,6 +48,12 @@ it. There is also an app for the iPhone and iPad. / 이제 공식 호스트에�
   창이 열립니다. 전에는 창이 숨겨진 채로 남아 있었습니다.
 - The settings have space between the cards again, and on wide screens they are in the middle. / 설정 화면의 카드 사이에
   여백이 없던 문제를 고쳤습니다. 넓은 화면에서는 설정이 가운데에 나옵니다.
+- The app accepts the QR code of TailRemote's LAN / VPN mode, which it refused before. A local address (port 7444) typed
+  without `http://` or `https://` gets `http`, as the official hosts need it; the help texts were wrong, too. /
+  TailRemote의 LAN / VPN 모드에 나오는 QR 코드를 이제 읽습니다. 전에는 주소가 잘못됐다고 거부했습니다. 로컬 주소(포트
+  7444)를 `http://`나 `https://` 없이 입력하면 공식 호스트에 맞게 `http`로 연결합니다. 잘못 적혀 있던 안내도 고쳤습니다.
+- The names in My Devices no longer change for a moment during a search. / 내 기기 목록을 새로 찾는 동안 이름이 잠깐
+  바뀌던 문제를 고쳤습니다.
 
 ## [1.1-sapsaldog.2] — 2026-12-22
 

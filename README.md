@@ -14,7 +14,7 @@ The apps open the TailRemote viewer of your computer and add to it:
 - **Settings on top of the picture:** server, sound, stream and displays in one place.
 - **Game mode:** a joystick, buttons and gestures for games. [More below](#game-mode).
 - **Languages:** English, Korean and Russian on every screen. The apps follow the phone's language. At the bottom of the home screen you can choose another one (iPhone, Android 13 and newer).
-- **Self-signed certificates,** which hosts use in the local network: the app remembers the fingerprint and blocks the connection if it changes.
+- **Self-signed certificates,** for example of a proxy of your own: the app remembers the fingerprint and blocks the connection if it changes.
 
 ### How My Devices finds computers
 
@@ -47,7 +47,7 @@ On the computer you need the [official TailRemote](https://github.com/LewisOrton
 3. Turn on Tailscale on the phone and open TailRemote.
 4. Tap **Connect** next to a computer. You can also type an address or scan the QR code that the host shows:
    - Tailscale: `https://machine-name.ts.net:7443`
-   - Local network: `https://ip-address:7444`
+   - Local network: `http://ip-address:7444`, after you have switched TailRemote on the computer to **LAN / VPN**
 
 ### iPhone and iPad
 

@@ -54,6 +54,21 @@ public class UrlNormalizeTest {
         // без схемы добавляется https://
         eq(MainActivity.normalizeUrl("pc.ts.net:7443"),
                 "https://pc.ts.net:7443", "normalizeUrl добавляет https:// без схемы");
+        eq(MainActivity.normalizeUrl("192.0.2.5:7444"),
+                "http://192.0.2.5:7444", "a host in the local network (port 7444) has http, not https");
+        eq(MainActivity.normalizeUrl("192.0.2.5:7444/?token=abc"),
+                "http://192.0.2.5:7444/?token=abc", "... also with a token");
+        eq(MainActivity.normalizeUrl("https://192.0.2.5:7444"),
+                "https://192.0.2.5:7444", "... but a typed scheme stays");
+        eq(MainActivity.normalizeUrl("[fd7a:115c:a1e0::1]:7443"),
+                "https://[fd7a:115c:a1e0::1]:7443", "IPv6 address without a scheme");
+
+        // the QR code of a host is in capital letters
+        eq(MainActivity.normalizeUrl("HTTP://192.0.2.5:7444/T/AbC"),
+                "http://192.0.2.5:7444/T/AbC", "scheme in capital letters");
+        eq(MainActivity.normalizeUrl("Https://pc.ts.net:7443"),
+                "https://pc.ts.net:7443", "scheme in mixed letters");
+        eq(MainActivity.normalizeUrl("FTP://pc.ts.net"), null, "another scheme in capital letters == null");
 
         // невалидные значения
         eq(MainActivity.normalizeUrl(null), null, "normalizeUrl(null) == null");

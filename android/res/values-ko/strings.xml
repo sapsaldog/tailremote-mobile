@@ -7,7 +7,7 @@
     <string name="lang_code">ko</string>
     <string name="setup_hint">https://machine.ts.net:7443</string>
     <string name="setup_connect">연결</string>
-    <string name="setup_help">Tailscale: https://기기-이름.ts.net:7443\n로컬 네트워크: https://IP-주소:7444\n\n호스트에 토큰이 필요하면 주소에 함께 입력하세요: https://호스트:7444/?token=토큰\n\n주소는 나중에 화면 모서리의 설정 버튼이나 입력란 옆의 QR 스캐너로 바꿀 수 있습니다.</string>
+    <string name="setup_help">Tailscale: https://기기-이름.ts.net:7443\n로컬 네트워크: http://IP-주소:7444\n\n호스트에 토큰이 필요하면 주소에 함께 입력하세요: http://호스트:7444/?token=토큰\n\n주소는 나중에 화면 모서리의 설정 버튼이나 입력란 옆의 QR 스캐너로 바꿀 수 있습니다.</string>
     <string name="home_recent">최근 연결</string>
     <string name="home_no_recents">아직 없습니다. 서버에 연결하면 최근 3개까지 여기에 표시됩니다.</string>
     <string name="recent_remove">최근 연결에서 삭제</string>

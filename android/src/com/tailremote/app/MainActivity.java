@@ -54,6 +54,7 @@ import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Экран сеанса: полноэкранный WebView с веб-просмотрщиком TailRemote.
@@ -69,6 +70,8 @@ public class MainActivity extends Activity {
     static final String KEY_IGNORE_SSL = "ignoreSslErrors";
     static final String KEY_PIN_PREFIX = "pin://";
     public static final String EXTRA_SERVER = "server";
+    /** Port of a host in the local network; the host serves it as plain http. */
+    private static final int LAN_PORT = 7444;
 
     private static final int REQ_FILE = 102;
     private static final int REQ_SCAN = 103;
@@ -515,13 +518,21 @@ public class MainActivity extends Activity {
         return sb.toString();
     }
 
+    /** A typed or scanned address → an http or https address; null if it is something else. */
     static String normalizeUrl(String raw) {
         if (raw == null) return null;
         String u = stripWhitespace(raw);
         if (u == null || u.isEmpty()) return null;
-        if (!u.startsWith("http://") && !u.startsWith("https://")) {
+        int separator = u.indexOf("://");
+        if (separator > 0) {
+            // the QR code of a host is in capital letters: HTTP://192.0.2.5:7444/T/…
+            String scheme = u.substring(0, separator).toLowerCase(Locale.ROOT);
             // явная чужая схема (ftp:// и т.п.) — не наш адрес
-            if (u.indexOf("://") > 0) return null;
+            if (!"http".equals(scheme) && !"https".equals(scheme)) return null;
+            u = scheme + u.substring(separator);
+        } else if (Uri.parse("https://" + u).getPort() == LAN_PORT) {
+            u = "http://" + u;
+        } else {
             u = "https://" + u;
         }
         // завершающий слэш не срезаем: путь может быть значимым

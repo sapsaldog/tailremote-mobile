@@ -7,7 +7,7 @@
     <string name="lang_code">ru</string>
     <string name="setup_hint">https://machine.ts.net:7443</string>
     <string name="setup_connect">Подключиться</string>
-    <string name="setup_help">Tailscale: https://имя-машины.ts.net:7443\nЛокальная сеть: https://ip-адрес:7444\n\nЕсли хост требует токен, укажите его в адресе: https://host:7444/?token=ваш-токен\n\nАдрес можно изменить позже — кнопка настроек в углу экрана или сканер QR-кода рядом с полем ввода.</string>
+    <string name="setup_help">Tailscale: https://имя-машины.ts.net:7443\nЛокальная сеть: http://ip-адрес:7444\n\nЕсли хост требует токен, укажите его в адресе: http://host:7444/?token=ваш-токен\n\nАдрес можно изменить позже — кнопка настроек в углу экрана или сканер QR-кода рядом с полем ввода.</string>
     <string name="home_recent">Последние подключения</string>
     <string name="home_no_recents">Пока пусто. Подключитесь к серверу — здесь появятся до трёх последних.</string>
     <string name="recent_remove">Удалить из последних</string>

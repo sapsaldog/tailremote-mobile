@@ -32,7 +32,7 @@ The button in the top right corner opens the settings on top of the stream. The 
 - **Session:** sound, mouse buttons (on touch screens), and Update host when there is a new version of the host.
 - **Stream & quality:** the viewer's own panel: Maxxing or Data Saver, statistics on top of the video, codec and diagnostics, and Ctrl+Alt+Del for Windows.
 - **Display & resolution:** the displays of the host, virtual displays. The link that opens a display in a new tab uses the system browser, so the app stays on the stream.
-- **App:** Keep screen on; Trust self-signed certificates (see [HTTPS security](#https-security)).
+- **App:** Keep screen on; Trust self-signed certificates (see [Connection security](#connection-security)).
 - **Status** and **Diagnostics:** connection state, the answer of `/api/status`, video stream, WebView version and the last loading error.
 - **About:** version, source code and licences.
 
@@ -96,16 +96,16 @@ Download the APK from the [latest release](https://github.com/sapsaldog/tailremo
 3. Open TailRemote and connect:
    - from My Devices,
    - Tailscale: `https://machine-name.ts.net:7443`
-   - local network or VPN: `https://ip-address:7444`
-   - with a token: `https://host:7444/?token=your-token`
+   - local network or VPN: `http://ip-address:7444`, after you have switched TailRemote on the computer to **LAN / VPN**; the QR code there already contains the access code
+   - with a token: `http://host:7444/?token=your-token`
 
 To change the server during a session, use the settings button or Change server in the error bar. The QR scanner asks once for the camera permission.
 
-## HTTPS security
+## Connection security
 
-The app trusts a self-signed certificate on first use. When you first connect to such a server, it shows the SHA-256 fingerprint. Compare it with the one on the host (TailRemote panel → LAN / VPN tab) and confirm. The app remembers the fingerprint. If it changes later, the connection is **blocked**, with a warning and a button to trust it again. Use that button only if you replaced the certificate yourself.
-
-You can turn this off with Trust self-signed certificates in the settings (on by default).
+- **Tailscale** (`https`, port 7443): encrypted, with a certificate that Android knows.
+- **LAN / VPN** (`http`, port 7444): the official hosts have no encryption for the page and the access code there. Use it only in a network you trust, as the [security notes of TailRemote](https://github.com/LewisOrton/tailremote/blob/main/SECURITY.md) say.
+- **Self-signed certificates:** the official hosts have none, but a proxy of your own may. At the first connection the app shows the SHA-256 fingerprint. Compare it with the one of your proxy and confirm. The app remembers it. If it changes later, the connection is **blocked**, with a warning and a button to trust it again. Use that button only if you replaced the certificate yourself. You can turn all this off with Trust self-signed certificates in the settings (on by default).
 
 ## Build from source
 

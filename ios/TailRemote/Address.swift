@@ -4,7 +4,10 @@ import Foundation
 /// Rules for server addresses, the same as in the Android app.
 nonisolated enum Address {
 
-    /// What was typed or scanned → an http or https address, or nil. Without a scheme it becomes https.
+    /// Port of a host in the local network; the host serves it as plain http.
+    private static let lanPort = 7444
+
+    /// What was typed or scanned → an http or https address, or nil.
     static func normalize(_ raw: String) -> String? {
         var text = raw.filter { !$0.isWhitespace }
         if let separator = text.range(of: "://"), separator.lowerBound > text.startIndex {
@@ -13,7 +16,8 @@ nonisolated enum Address {
             guard scheme == "http" || scheme == "https" else { return nil }
             text.replaceSubrange(..<separator.lowerBound, with: scheme)
         } else {
-            text = "https://" + text
+            let isLAN = URLComponents(string: "https://" + text)?.port == lanPort
+            text = (isLAN ? "http://" : "https://") + text
         }
         return origin(of: text) == nil ? nil : text
     }

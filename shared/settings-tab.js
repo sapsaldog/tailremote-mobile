@@ -544,7 +544,7 @@
     rowBtns.appendChild(bConnect);
     rowBtns.appendChild(bReconnect);
     secServer.appendChild(rowBtns);
-    secServer.appendChild(el('div', { class: 'trSub', text: T('Tailscale: https://machine-name.ts.net:7443 · Local network: https://ip-address:7444. The token goes in the address: https://address:7444/?token=…') }));
+    secServer.appendChild(el('div', { class: 'trSub', text: T('Tailscale: https://machine-name.ts.net:7443 · Local network: http://ip-address:7444. The token goes in the address: http://address:7444/?token=…') }));
     body.appendChild(secServer);
 
     // --- секция «Сохранённые серверы»
@@ -619,7 +619,7 @@
       call('setSetting', 'ignoreSslErrors', v ? '1' : '0');
     });
     secApp.appendChild(sslCfg.row);
-    secApp.appendChild(el('div', { class: 'trSub', text: T('When this is on, the app asks before it first connects to a server with a self-signed certificate and remembers the fingerprint. If the fingerprint changes later, the connection is refused and a button lets you trust it again. Needed for local addresses such as https://192.168.x.x:7444.') }));
+    secApp.appendChild(el('div', { class: 'trSub', text: T('When this is on, the app asks before it first connects to a server with a self-signed certificate and remembers the fingerprint. If the fingerprint changes later, the connection is refused and a button lets you trust it again. The official hosts have no such certificate; you need this only for a proxy of your own.') }));
     body.appendChild(secApp);
 
     // --- секция «Статус»
@@ -635,7 +635,7 @@
     var secDiag = el('section', { class: 'trSec' });
     secDiag.appendChild(el('h2', { text: T('Diagnostics') }));
     var diagOut = el('div', { class: 'trSub' });
-    diagOut.style.cssText = 'white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;line-height:1.5';
+    diagOut.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;line-height:1.5';
     diagOut.textContent = T('Tap “Check server” to see the /api/status response and the state of the video stream.');
     secDiag.appendChild(diagOut);
     secDiag.appendChild(el('button', {

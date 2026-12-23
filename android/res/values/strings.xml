@@ -7,7 +7,7 @@
     <string name="lang_code">en</string>
     <string name="setup_hint">https://machine.ts.net:7443</string>
     <string name="setup_connect">Connect</string>
-    <string name="setup_help">Tailscale: https://machine-name.ts.net:7443\nLocal network: https://ip-address:7444\n\nIf the host needs a token, add it to the address: https://host:7444/?token=your-token\n\nYou can change the address later with the settings button in the corner of the screen or the QR scanner next to the address field.</string>
+    <string name="setup_help">Tailscale: https://machine-name.ts.net:7443\nLocal network: http://ip-address:7444\n\nIf the host needs a token, add it to the address: http://host:7444/?token=your-token\n\nYou can change the address later with the settings button in the corner of the screen or the QR scanner next to the address field.</string>
     <string name="home_recent">Recent connections</string>
     <string name="home_no_recents">Nothing here yet. The last three servers you connect to will appear here.</string>
     <string name="recent_remove">Remove from recent connections</string>
