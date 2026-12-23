@@ -22,7 +22,7 @@
  *   __trHostInput.button(n, down)  mouse button: 0 left, 1 middle, 2 right
  *   __trHostInput.key(code, down)  key, as in KeyboardEvent.code: "KeyW"
  *   __trHostInput.scroll(dx, dy)   turns the mouse wheel, in pixels of the page
- *   __trHostInput.release()        lifts every button and key
+ *   __trHostInput.release()        lifts every button and key, also after the connection was lost
  */
 (function () {
   'use strict';
@@ -44,6 +44,7 @@
 
   // The viewer's reliable data channel. It is known only after a frame of ours went through it.
   var channel = null;
+  var readAt = 0;                   // when the host was asked for the size of its screen
   var settledAt = 0;
   var hovered = true;               // the viewer may still repeat the last position of the pointer
 
@@ -68,6 +69,7 @@
   function live() {
     var connection = byId('connection'); // covers the picture while the viewer connects
     if (connection && !connection.hidden && getComputedStyle(connection).display !== 'none') return false;
+    if (channel && channel.readyState !== 'open') return false; // a new session begins behind the old picture
     return Boolean(picture());
   }
 
@@ -158,6 +160,7 @@
     rest.x = rest.y = 0;
     Object.keys(keys).forEach(function (code) { key(code, false); });
     for (var n = 0; n < 3; n++) button(n, false);
+    if (channel && channel.readyState !== 'open') channel = null;
   }
 
   // ---------------------------------------------------------------- the camera
@@ -189,6 +192,7 @@
   }
 
   function readHost() {
+    readAt = Date.now();
     fetch('/api/status', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (status) {
@@ -201,18 +205,23 @@
       .catch(function () { /* the camera then stops at the edge of the screen */ });
   }
 
+  // The picture has another size: another display was chosen, or a game has changed the resolution.
+  document.addEventListener('resize', function (e) {
+    if (channel && e.target === byId('screen')) readHost();
+  }, true);
+
   function start() {
     channel = null;
     settle();
   }
 
   function endless() {
-    if (channel && channel.readyState !== 'open') channel = null;
-    if (!channel && picture() && Date.now() - settledAt > 1000) settle(); // the viewer has connected again
-    return mac && Boolean(channel);
+    if (!channel && picture() && Date.now() - settledAt > 1000) settle(); // the viewer was not ready the last time
+    return mac && Boolean(channel) && channel.readyState === 'open';
   }
 
   function turn(dx, dy) {
+    if (channel && Date.now() - readAt > 5000) readHost(); // two displays can have pictures of the same size
     rest.x += dx;
     rest.y += dy;
     if (!turnTimer) flushTurn();

@@ -20,6 +20,8 @@
   var GESTURE_SLOP = 10;            // px: a finger that moves less still counts as a tap
   var GESTURE_HOLD_MS = 380;        // a finger that rests this long holds the left button
   var GESTURE_TAP_MS = 300;         // camera: a finger that rests longer does not click
+  var DOUBLE_TAP_MS = 450;          // cursor: a second tap this soon and this near clicks at the same place,
+  var DOUBLE_TAP_PX = 25;           //   or the computer would not take the two for a double click
   var MIN_PRESS_MS = 50;            // games look at the keys once per frame and could miss a shorter press
   var LOOK_SENS_SCALE = 2.5;        // points on the computer's screen per pixel of the finger, at sensitivity 1
 
@@ -353,6 +355,7 @@
   var stickCenter = null;
   var finger = null;       // the finger on the picture: id, x, y, startX, startY, at, mode
   var secondFinger = null; // cursor only
+  var tapped = { x: 0, y: 0, at: 0 }; // cursor: where the pointer was put and when that place was clicked
   var fingerTimer = null;
   var captureHandler = null;
   var captureBtnEl = null;
@@ -709,6 +712,7 @@
     clearTimeout(fingerTimer);
     setHold('gesture', null, false);
     finger = secondFinger = null;
+    tapped.at = 0;
   }
 
   function setupGestures() {
@@ -735,11 +739,17 @@
         return;
       }
       if (!camera && !host.inside(e.clientX, e.clientY)) return;
+      var again = Date.now() - tapped.at < DOUBLE_TAP_MS &&
+        Math.hypot(e.clientX - tapped.x, e.clientY - tapped.y) < DOUBLE_TAP_PX;
       liftWaiting();
       finger = { id: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, at: Date.now(), mode: 'tap' };
       capture(e);
       if (camera) return;
-      host.pointTo(e.clientX, e.clientY);
+      if (!again) {
+        tapped.x = e.clientX;
+        tapped.y = e.clientY;
+        host.pointTo(e.clientX, e.clientY);
+      }
       fingerTimer = setTimeout(function () {
         finger.mode = 'move';
         setHold('gesture', 'mouse:0', true);
@@ -776,7 +786,10 @@
       resetGesture();
       if (e.type !== 'pointerup') return;
       if (mode === 'two') click(2);
-      else if (mode === 'tap' && !tooLong) click(0);
+      else if (mode === 'tap' && !tooLong) {
+        click(0);
+        tapped.at = Date.now();
+      }
     }
 
     el.addEventListener('pointerup', end);
