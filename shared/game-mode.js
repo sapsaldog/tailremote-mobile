@@ -443,7 +443,7 @@
     '#gmSettings .gmCard .gmRowLabel{font-size:13.5px;flex:0 0 88px}',
     '#gmSettings .gmCard input[type=range]{flex:1;min-width:60px}',
     '#gmSettings .gmKeyCtrl{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;flex:1;min-width:0}',
-    '#gmSettings .gmKeyCtrl select{max-width:136px}',
+    '#gmSettings .gmKeyCtrl select{max-width:100%}',
     '#gmSettings .gmCapture{flex:none;padding:8px 10px;font-size:12px;white-space:nowrap;min-height:38px}',
     '#gmSettings .gmCapture.gmCapturing{border-color:#fbbf24;color:#fde68a;background:rgba(251,191,36,.12)}',
     '#gmSettings .gmEmpty{padding:10px 0 4px;color:#a1a1aa;font-size:13px}',
